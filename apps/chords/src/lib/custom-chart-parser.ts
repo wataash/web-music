@@ -15,16 +15,17 @@ export type ChartLine =
 
 export const CHART_LINE_BREAK = /\r\n|[\r\n]/;
 
-const HEADERS: Readonly<Record<string, ChartHeaderName>> = {
-  title: 'title', artist: 'artist', composer: 'artist', key: 'key', style: 'style', tempo: 'tempo', bpm: 'tempo',
-};
+const HEADERS = new Map<string, ChartHeaderName>([
+  ['title', 'title'], ['artist', 'artist'], ['composer', 'artist'], ['key', 'key'],
+  ['style', 'style'], ['tempo', 'tempo'], ['bpm', 'tempo'],
+]);
 // Read only the leading headers, even while the music below is incomplete.
 export function customChartHeaders(source: string) {
   const headers: { name: ChartHeaderName; value: string; line: number }[] = [];
   for (const [line, raw] of source.split(CHART_LINE_BREAK).entries()) {
     if (!raw.trim()) continue;
     const match = /^([a-z]+)\s*:\s*(.*)$/i.exec(raw.trim());
-    const name = match && HEADERS[match[1].toLowerCase()];
+    const name = match && HEADERS.get(match[1].toLowerCase());
     if (!name || !match) break;
     headers.push({ name, value: match[2].trim(), line });
   }
@@ -97,7 +98,7 @@ export function parseCustomChartSource(source: string): ChartLine[] {
     const line = sourceLine.trim();
     const lineNumber = index + 1;
     const directive = /^([a-z]+)\s*:\s*(.*)$/i.exec(line);
-    const headerName = directive && HEADERS[directive[1].toLowerCase()];
+    const headerName = directive && HEADERS.get(directive[1].toLowerCase());
     if (inHeader && directive && headerName) {
       lines.push({ kind: 'header', line: lineNumber, name: headerName, value: directive[2].trim() });
       continue;

@@ -142,9 +142,10 @@ export function refreshCustomChart(song: ImportedSong): ImportedSong {
 // A line without barlines puts each chord in its own bar; either way each
 // line is one row of the chart, its 16 cells shared out among its bars.
 const BARS: Readonly<Record<string, string>> = { '|]': 'Z', '|:': '{', ':|': '}', '||': '[', '|': '|' };
-const WORDS: Readonly<Record<string, string>> = {
-  '%': 'x', '%%': 'r', '/': 'p', segno: 'S', coda: 'Q', fermata: 'f', fine: '<Fine>', 'd.s.': '<D.S.>', 'd.c.': '<D.C.>',
-};
+const WORDS = new Map([
+  ['%', 'x'], ['%%', 'r'], ['/', 'p'], ['segno', 'S'], ['coda', 'Q'], ['fermata', 'f'],
+  ['fine', '<Fine>'], ['d.s.', '<D.S.>'], ['d.c.', '<D.C.>'],
+]);
 // Supported meters: https://www.irealpro.com/learn/time-signatures/
 const IREAL_METERS = new Set(['2/2', '3/2', '2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8']);
 type ChartToken = { kind: 'bar' | 'cell' | 'mark' | 'lyrics' | 'meter'; raw: string; chord?: string; alternate?: string; section?: string; lyric?: string; annotation?: string };
@@ -154,7 +155,7 @@ const irealChord = (chord: string) => chord === 'N.C.' ? 'n' : chord;
 
 function chartToken(token: ChartLexeme): ChartToken {
   const text = token.raw;
-  const word = WORDS[text.toLowerCase()];
+  const word = WORDS.get(text.toLowerCase());
   if (token.kind === 'bar') return { kind: 'bar', raw: BARS[text] };
   if (word) return 'xrp'.includes(word) ? { kind: 'cell', raw: word } : { kind: 'mark', raw: word };
   if (token.kind === 'lyrics') {

@@ -206,6 +206,14 @@ key: C
 });
 
 describe('chart notation errors', () => {
+  it('treats inherited object names as unknown chart input', () => {
+    const source = 'constructor: Study\nC';
+    expect(customChartHeaders(source)).toEqual([]);
+    expect(() => createCustomChart(source, '', 'C')).toThrow('Line 1, bar 1: unrecognized chord “constructor:”.');
+    for (const word of ['constructor', '__proto__']) {
+      expect(() => createCustomChart('C ' + word, '', 'C')).toThrow(`Line 1, bar 2: unrecognized chord “${word}”.`);
+    }
+  });
   it.each([
     ['A7 wrong', 'Line 1, bar 2'], ['| A7 | wrong |', 'Line 1, bar 2'], ['A7 | wrong', 'Line 1, bar 2'], ['| wrong', 'Line 1, bar 1'], ['\n[A]\n| A7 | D7 | wrong', 'Line 3, bar 3'],
     ['[A] 4/4 | wrong |', 'Line 1, bar 1'],
