@@ -336,3 +336,14 @@ it.each(['n', 'NC', 'N.C.'])('round-trips %s as an alternate rest in an iReal li
   const alternate = resolveIreal(playlist.songs[0].score.blocks).rows[0].items.find(item => item.alternate);
   expect(alternate?.token.raw).toBe('n');
 });
+
+it('preserves Unicode minor keys across editor changes, reload and export', () => {
+  const source = 'key: B♭−\nB♭−7\nkey: F♯−\nF♯−7';
+  expect(setCustomChartHeader(source, 'key', 'D')).toBe(source.replace('B♭−', 'D−'));
+  const song = createCustomChart(source, 'Changes', 'C');
+  const ascii = createCustomChart('key: Bb-\nBb-7\nkey: F#-\nF#-7', 'Changes', 'C');
+  for (const chart of [song, refreshCustomChart(song), createCustomChart(exportCustomChartText(song), '', 'C')]) {
+    expect(chart.chordKeys).toEqual(['Bb', 'F#']);
+    expect(chart.metadata.score).toEqual(ascii.metadata.score);
+  }
+});

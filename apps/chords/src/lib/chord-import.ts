@@ -61,8 +61,8 @@ class ChordLibrary extends Dexie {
     });
   }
 }
-function normalizeAccidentals(note: string): string {
-  return note.replaceAll("♭", "b").replaceAll("♯", "#");
+function normalizeKeySymbols(note: string): string {
+  return note.replaceAll("♭", "b").replaceAll("♯", "#").replaceAll("−", "-");
 }
 
 // Interpret the same key annotations on fresh imports and previously saved songs.
@@ -73,7 +73,7 @@ function restoreChartKeys(song: ImportedSong): ImportedSong {
   let keys: string[] | undefined;
   for (const block of song.metadata.score.blocks) {
     for (const token of block) {
-      const change = token.kind === 'comment' && /^<(?:\*\d+)?Key: ([A-G](?:b*|#*))([m-]?)>$/.exec(normalizeAccidentals(token.raw));
+      const change = token.kind === 'comment' && /^<(?:\*\d+)?Key: ([A-G](?:b*|#*))([m-]?)>$/.exec(normalizeKeySymbols(token.raw));
       if (change) {
         tonic = change[1];
         keys ??= Array(song.chords.length).fill(song.originalKey);
@@ -182,7 +182,7 @@ export async function parseChordImport(text: string, format: ChordImportFormat =
   const errors = parsed.errors.map(error => `${error.title}: ${error.message}`);
   for (const { playlist, legacyIdSource, ...source } of parsed.songs) {
     try {
-      const originalKey = normalizeAccidentals(source.originalKey).replace(/[-m]$/, "");
+      const originalKey = normalizeKeySymbols(source.originalKey).replace(/[-m]$/, "");
       parseNote(originalKey);
       for (const chord of new Set(source.chords)) describeChord(chord, originalKey, originalKey, true);
       const content = JSON.stringify(legacyIdSource ?? source, function (key, value) {

@@ -3,8 +3,8 @@
 import type { ImportedSong } from './chord-import';
 import { irealLabel } from './ireal-labels';
 import { irealScore } from '@web-music/ireal';
-import { formatNote, parseChordSymbol, parseNote, qualityIntervals, SUPPORTED_CHORD_QUALITIES } from './chords';
-import { CHART_LINE_BREAK, customChartHeaders, parseCustomChartSource, type ChartHeaderName, type ChartLexeme } from './custom-chart-parser';
+import { formatNote, parseChordSymbol, qualityIntervals, SUPPORTED_CHORD_QUALITIES } from './chords';
+import { CHART_LINE_BREAK, customChartHeaders, parseChartKey, parseCustomChartSource, type ChartHeaderName, type ChartLexeme } from './custom-chart-parser';
 
 const PREFIX_FAMILIES = [
   { pattern: /^(maj|M|△|Δ|\^)/, spellings: ['M', '^', 'maj', '△', 'Δ'] },
@@ -191,8 +191,8 @@ export function createCustomChart(text: string, title: string, key: string, id =
   const tokenOverrides = new Map<number, { name?: string; text: string }>();
   let raw = '';
   let chordInMeasure: number | undefined;
-  const normalizedKey = (written: string) => formatNote(parseNote(written.trim().replaceAll('♭', 'b').replaceAll('♯', '#').replace(/[-m]$/, '')));
-  let currentKey = normalizedKey(key);
+  let startingKey = parseChartKey(key);
+  let currentKey = startingKey;
   // iReal writes the time signature after the bar that opens the row.
   let pendingTime = '';
   const emitTime = () => {
@@ -213,14 +213,14 @@ export function createCustomChart(text: string, title: string, key: string, id =
       positions.push({ start: raw.length, end: raw.length + spelled.length, chordIndex: chords.length });
       chordInMeasure = chords.length;
       chords.push(token.chord);
-      chordKeys.push(currentKey);
+      chordKeys.push(currentKey.tonic);
       raw += spelled;
     } else if (token.alternate !== undefined) {
       if (chordInMeasure === undefined) throw new Error(`Line ${line}: write an alternate after a chord in the same bar.`);
       const spelled = irealChord(token.alternate);
       positions.push({ start: raw.length + 1, end: raw.length + 1 + spelled.length, chordIndex: chords.length });
       chords.push(token.alternate);
-      chordKeys.push(currentKey);
+      chordKeys.push(currentKey.tonic);
       raw += `(${spelled})`;
     } else {
       if (token.kind === 'bar') chordInMeasure = undefined;
@@ -241,12 +241,15 @@ export function createCustomChart(text: string, title: string, key: string, id =
   for (const line of parseCustomChartSource(text)) {
     if (line.kind === 'header') {
       header[line.name] = line.value;
-      if (line.name === 'key') currentKey = normalizedKey(line.value);
+      if (line.name === 'key') {
+        startingKey = parseChartKey(line.value);
+        currentKey = startingKey;
+      }
       continue;
     }
     if (line.kind === 'key-change') {
-      currentKey = normalizedKey(line.value);
-      const label = currentKey + (/[-m]$/.test(line.value) ? 'm' : '');
+      currentKey = parseChartKey(line.value);
+      const label = currentKey.tonic + (currentKey.minor ? 'm' : '');
       tokenOverrides.set(raw.length, { name: 'key-change', text: label });
       raw += `<Key: ${label}>`;
       continue;
@@ -318,8 +321,8 @@ export function createCustomChart(text: string, title: string, key: string, id =
   }
   if (!chords.length) throw new Error('Enter at least one chord.');
   title = (header.title ?? title).trim() || 'Untitled';
-  const written = (header.key ?? key).replaceAll('♭', 'b').replaceAll('♯', '#').replace(/m$/, '-');
-  const originalKey = formatNote(parseNote(written.replace(/-$/, '')));
+  const originalKey = startingKey.tonic;
+  const written = originalKey + (startingKey.minor ? '-' : '');
   const fields = [title, header.artist ?? '', '', header.style ?? '', written, '', raw, '', header.tempo ?? '', ''];
   const score = irealScore(raw, positions, fields, 6);
   let offset = 0;
@@ -327,7 +330,7 @@ export function createCustomChart(text: string, title: string, key: string, id =
     Object.assign(token, tokenOverrides.get(offset));
     offset += token.raw.length;
   }
-  if (header.key === undefined && written.endsWith('-')) {
+  if (header.key === undefined && startingKey.minor) {
     const newline = text.match(CHART_LINE_BREAK)?.[0] ?? '\n';
     text = 'key: ' + originalKey + 'm' + newline + text;
   }

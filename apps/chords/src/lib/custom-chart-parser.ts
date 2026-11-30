@@ -1,6 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Wataru Ashihara <wataash0607@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
+import { formatNote, parseNote } from './chords';
+
+const MINOR_SUFFIX = /[m−-]$/;
+
+export function parseChartKey(value: string) {
+  const written = value.trim().replaceAll('♭', 'b').replaceAll('♯', '#');
+  return { tonic: formatNote(parseNote(written.replace(MINOR_SUFFIX, ''))), minor: MINOR_SUFFIX.test(written) };
+}
+
 export type ChartHeaderName = 'title' | 'artist' | 'key' | 'style' | 'tempo';
 export type ChartLexeme = Readonly<{
   kind: 'bar' | 'section' | 'lyrics' | 'annotation' | 'alternate' | 'word';
@@ -38,7 +47,7 @@ export function setCustomChartHeader(source: string, name: 'title' | 'key', valu
   for (const header of customChartHeaders(source)) {
     if (header.name !== name) continue;
     // The key selector changes the tonic, not the existing major/minor mode.
-    const minor = name === 'key' ? /[-m]$/.exec(header.value)?.[0] ?? '' : '';
+    const minor = name === 'key' ? MINOR_SUFFIX.exec(header.value)?.[0] ?? '' : '';
     const index = header.line * 2;
     parts[index] = parts[index].replace(/^(\s*[a-z]+\s*:\s*).*$/i, (_, prefix) => prefix + value + minor);
   }

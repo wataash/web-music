@@ -175,9 +175,9 @@ it('keeps parenthesized tensions inside an alternate chord on export and import'
   expect(() => createCustomChart('| Dm7 (G7(b9) |', '', 'C')).toThrow('Line 1: close the alternate with ).');
 });
 
-it('restores written keys with musical accidentals and positioned modulation marks', async () => {
-  const raw = 'Bb7|<*32Key: F♯m>F#-7|<Key: E♭>Eb7Z';
-  const link = 'irealb://' + encodeURIComponent(chart('Intro', 'C7') + '===Modulations=Writer==Swing=B♭==Extra=1r34LbKcu7' + scramble(raw));
+it.each(['m', '−'])('restores written keys and positioned modulation marks with %s', async minor => {
+  const raw = `Bb7|<*32Key: F♯${minor}>F#-7|<Key: E♭>Eb7Z`;
+  const link = 'irealb://' + encodeURIComponent(chart('Intro', 'C7') + `===Modulations=Writer==Swing=B♭${minor}==Extra=1r34LbKcu7` + scramble(raw));
   const imported = await parseChordImport(link);
   expect(imported.errors).toEqual([]);
   expect(imported.songs.map(song => song.title)).toEqual(['Intro', 'Modulations']);
@@ -185,7 +185,7 @@ it('restores written keys with musical accidentals and positioned modulation mar
   expect(song.originalKey).toBe('Bb');
   expect(song.chordKeys).toEqual(['Bb', 'F#', 'Eb']);
   expect(song.metadata.score.blocks.flat().filter(t => t.name === 'key-change')).toMatchObject([
-    { raw: '<*32Key: F♯m>', text: 'F#m', position: 32 }, { raw: '<Key: E♭>', text: 'Eb' },
+    { raw: `<*32Key: F♯${minor}>`, text: 'F#m', position: 32 }, { raw: '<Key: E♭>', text: 'Eb' },
   ]);
   expect(await parseChordImport(exportIrealHtml(imported.songs))).toEqual(imported);
 });

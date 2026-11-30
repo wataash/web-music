@@ -64,7 +64,7 @@ function songEntries(payload) {
         const header = gap.slice(split + 3).split("=");
         // Prefer a header with a recognizable key over a six-field suffix.
         if (header.length === 6) boundary = previousMusic + split;
-        if (header.length >= 6 && /^[A-G][#b♯♭]*[-m]?$/.test(header[4])) {
+        if (header.length >= 6 && /^[A-G][#b♯♭]*[m−-]?$/.test(header[4])) {
           boundary = previousMusic + split;
           // A suffix can also contain a note name in the key slot. Check
           // the following transpose field before accepting that boundary.

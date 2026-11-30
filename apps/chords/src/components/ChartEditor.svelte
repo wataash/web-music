@@ -12,8 +12,8 @@ SPDX-License-Identifier: Apache-2.0
   import { irealLabel } from "../lib/ireal-labels";
   import { parseChordImport, type ChordImportFormat, type ImportedSong } from "../lib/chord-import";
   import { chordWikiText } from "../lib/chordwiki-import";
-  import { customChartHeaders, setCustomChartHeader } from "../lib/custom-chart-parser";
-  import { formatNote, parseNote, PRACTICE_KEYS } from "../lib/chords";
+  import { customChartHeaders, parseChartKey, setCustomChartHeader } from "../lib/custom-chart-parser";
+  import { PRACTICE_KEYS } from "../lib/chords";
   import ChordNotationHelp from "./ChordNotationHelp.svelte";
   import SourceScore from "./SourceScore.svelte";
 
@@ -64,7 +64,7 @@ key: C
     for (const header of customChartHeaders((event.currentTarget as HTMLTextAreaElement).value)) {
       if (header.name === 'title') title = header.value;
       if (header.name === 'key') {
-        try { key = formatNote(parseNote(header.value.replaceAll('♭', 'b').replaceAll('♯', '#').replace(/[-m]$/, ''))); }
+        try { key = parseChartKey(header.value).tonic; }
         catch { /* The preview reports an incomplete or invalid key. */ }
       }
     }
