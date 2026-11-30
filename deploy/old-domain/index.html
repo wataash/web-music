@@ -232,45 +232,39 @@ sends, and apps/flashcards/e2e/old-domain-handoff.spec.ts drives both halves.
         });
       }
 
-      function readAll(database, storeName) {
-        if (!database.objectStoreNames.contains(storeName)) {
-          return Promise.resolve([]);
-        }
+      function readProgress(database) {
+        const progress = { states: [], revlog: [] };
+        const stores = Object.keys(progress).filter(name => database.objectStoreNames.contains(name));
+        if (!stores.length) return Promise.resolve(progress);
         return new Promise((resolve, reject) => {
-          const request = database
-            .transaction(storeName, "readonly")
-            .objectStore(storeName)
-            .getAll();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
+          const transaction = database.transaction(stores, "readonly");
+          for (const name of stores) {
+            const request = transaction.objectStore(name).getAll();
+            request.onsuccess = () => { progress[name] = request.result; };
+          }
+          transaction.oncomplete = () => resolve(progress);
+          transaction.onabort = () => reject(transaction.error ?? new Error("progress read aborted"));
         });
       }
 
       function readSettings() {
         const settings = {};
-        try {
-          for (let index = 0; index < localStorage.length; index += 1) {
-            const key = localStorage.key(index);
-            if (key === null) continue;
-            if (!key.startsWith(SETTINGS_PREFIX)) continue;
-            if (LOCAL_ONLY_SETTINGS.has(key)) continue;
-            const value = localStorage.getItem(key);
-            if (value !== null) settings[key] = value;
-          }
-        } catch {
-          // Storage the browser will not open holds nothing to carry over.
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (key === null) continue;
+          if (!key.startsWith(SETTINGS_PREFIX)) continue;
+          if (LOCAL_ONLY_SETTINGS.has(key)) continue;
+          const value = localStorage.getItem(key);
+          if (value !== null) settings[key] = value;
         }
         return settings;
       }
 
       async function collect() {
         const database = await openDatabase();
-        if (database === null) return { states: [], revlog: [], settings: {} };
+        if (database === null) return { states: [], revlog: [], settings: readSettings() };
         try {
-          const [states, revlog] = await Promise.all([
-            readAll(database, "states"),
-            readAll(database, "revlog"),
-          ]);
+          const { states, revlog } = await readProgress(database);
           return {
             states,
             // The row id is this database's own counter and means nothing in
@@ -384,7 +378,7 @@ sends, and apps/flashcards/e2e/old-domain-handoff.spec.ts drives both halves.
           return;
         }
 
-        if (collected.states.length === 0 && collected.revlog.length === 0) {
+        if (collected.states.length === 0 && collected.revlog.length === 0 && Object.keys(collected.settings).length === 0) {
           statusElement.textContent = "Taking you there…";
           moveOn("");
           return;

@@ -161,6 +161,16 @@ test("moves the progress on with the reader", async ({ page, shot }) => {
   ).not.toBe("old-device");
 });
 
+test("moves saved preferences even before the first review", async ({ page }) => {
+  await serveOldDomain(page);
+  await page.goto(`${OLD_ORIGIN}/seed`);
+  await page.evaluate(() => localStorage.setItem("music-flashcards:hidden-decks", '["Intervals"]'));
+  await page.goto(`${OLD_ORIGIN}/`);
+  await page.waitForURL(/^https:\/\/mf\.wataash\.com\/#import=/);
+  await page.goto(`/${new URL(page.url()).hash}`);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("music-flashcards:hidden-decks"))).toBe('["Intervals"]');
+});
+
 test("moves a browser that studied nothing straight on", async ({ page }) => {
   await serveOldDomain(page);
 
@@ -252,4 +262,46 @@ test("a malformed transfer reports an error and leaves the app usable", async ({
   await expect(page.getByText('Preparing more decks...', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toContainText('could not be restored');
   expect(new URL(page.url()).hash).toBe('');
+});
+
+test("hands off a consistent snapshot while another transaction clears progress", async ({ page }) => {
+  await serveOldDomain(page);
+  await page.goto(`${OLD_ORIGIN}/seed`);
+  await storeProgress(page, ["a#0"], ["e1"]);
+  await page.addInitScript(oldOrigin => {
+    if (location.origin !== oldOrigin) return;
+    const getAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...args) {
+      const request = getAll.apply(this, args);
+      if (this.name === "states") {
+        const writer = this.transaction.db.transaction(["states", "revlog"], "readwrite");
+        writer.objectStore("states").clear();
+        writer.objectStore("revlog").clear();
+      }
+      return request;
+    };
+  }, OLD_ORIGIN);
+  await page.goto(`${OLD_ORIGIN}/`);
+  await page.waitForURL(/^https:\/\/mf\.wataash\.com\/#import=/);
+  await page.goto(`/${new URL(page.url()).hash}`);
+  await expect(page.getByRole("status")).toHaveText(
+    /Brought 1 card and 1 answer over/, { timeout: IMPORT_TIMEOUT },
+  );
+});
+
+test("stops the transfer if saved preferences cannot be read", async ({ page }) => {
+  await serveOldDomain(page);
+  await page.goto(`${OLD_ORIGIN}/seed`);
+  await storeProgress(page, ["a#0"], ["e1"]);
+  await page.addInitScript(oldOrigin => {
+    if (location.origin !== oldOrigin) return;
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "music-flashcards:hidden-decks") throw new Error("Preferences unavailable");
+      return getItem.call(this, key);
+    };
+  }, OLD_ORIGIN);
+  await page.goto(`${OLD_ORIGIN}/`);
+  await expect(page.locator("#status")).toContainText("Preferences unavailable");
+  expect(page.url()).toBe(`${OLD_ORIGIN}/`);
 });
