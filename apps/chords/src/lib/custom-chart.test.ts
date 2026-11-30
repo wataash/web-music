@@ -310,3 +310,12 @@ it('keeps lyrics on the main chord across alternatives and bar repeats', () => {
   expect(events.map(event => song.chords[event.chordIndex])).toEqual(['C', 'A-', 'E-', 'G', 'C', 'G']);
   expect(events.map((_, index) => chordLyric(song.id, index))).toEqual(['one two', '', '', 'three', 'one two', 'three']);
 });
+
+it.each(['n', 'NC', 'N.C.'])('round-trips %s as an alternate rest in an iReal link', (rest) => {
+  const chart = createCustomChart(`| C7 (${rest}) G7 |`, 'Alternate rest', 'C');
+  const playlist = extractIrealPlaylist(exportIrealLink([chart]));
+  expect(playlist.errors).toEqual([]);
+  expect(playlist.songs[0].chords).toEqual(['C7', 'N.C.', 'G7']);
+  const alternate = resolveIreal(playlist.songs[0].score.blocks).rows[0].items.find(item => item.alternate);
+  expect(alternate?.token.raw).toBe('n');
+});

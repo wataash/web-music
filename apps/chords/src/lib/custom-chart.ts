@@ -61,7 +61,7 @@ function normalizeQuality(suffix: string): string | undefined {
 }
 
 export function normalizeInputChord(input: string): string {
-  if (input === 'n') return 'N.C.';
+  if (/^(n|nc|n\.c\.)$/i.test(input)) return 'N.C.';
   const symbol = input.replaceAll('♭', 'b').replaceAll('♯', '#').replaceAll('−', '-');
   const parsed = parseChordSymbol(symbol, true);
   if (!parsed) return symbol;
@@ -150,12 +150,13 @@ const IREAL_METERS = new Set(['2/2', '3/2', '2/4', '3/4', '4/4', '5/4', '6/4', '
 type ChartToken = { kind: 'bar' | 'cell' | 'mark' | 'lyrics' | 'meter'; raw: string; chord?: string; alternate?: string; section?: string; lyric?: string; annotation?: string };
 const irealComment = (text: string) => `<${text.replaceAll('->', '→').replaceAll('>', '＞')}>`;
 
+const irealChord = (chord: string) => chord === 'N.C.' ? 'n' : chord;
+
 function chartToken(token: ChartLexeme): ChartToken {
   const text = token.raw;
   const word = WORDS[text.toLowerCase()];
   if (token.kind === 'bar') return { kind: 'bar', raw: BARS[text] };
   if (word) return 'xrp'.includes(word) ? { kind: 'cell', raw: word } : { kind: 'mark', raw: word };
-  if (/^(n|nc|n\.c\.)$/i.test(text)) return { kind: 'cell', raw: 'n', chord: 'N.C.' };
   if (token.kind === 'lyrics') {
     const lyric = token.value;
     // An ASCII arrow contains iReal's closing comment delimiter. Keep the
@@ -207,7 +208,7 @@ export function createCustomChart(text: string, title: string, key: string, id =
       tokenOverrides.set(raw.length, { name: 'lyrics', text: token.lyric ?? '' });
       raw += token.raw;
     } else if (token.chord !== undefined) {
-      const spelled = token.raw || token.chord;
+      const spelled = irealChord(token.chord);
       positions.push({ start: raw.length, end: raw.length + spelled.length, chordIndex: chords.length });
       chordInMeasure = chords.length;
       chords.push(token.chord);
@@ -215,10 +216,11 @@ export function createCustomChart(text: string, title: string, key: string, id =
       raw += spelled;
     } else if (token.alternate !== undefined) {
       if (chordInMeasure === undefined) throw new Error(`Line ${line}: write an alternate after a chord in the same bar.`);
-      positions.push({ start: raw.length + 1, end: raw.length + 1 + token.alternate.length, chordIndex: chords.length });
+      const spelled = irealChord(token.alternate);
+      positions.push({ start: raw.length + 1, end: raw.length + 1 + spelled.length, chordIndex: chords.length });
       chords.push(token.alternate);
       chordKeys.push(currentKey);
-      raw += `(${token.alternate})`;
+      raw += `(${spelled})`;
     } else {
       if (token.kind === 'bar') chordInMeasure = undefined;
       else if (token.raw.startsWith('*')) {
