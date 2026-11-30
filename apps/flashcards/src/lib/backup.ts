@@ -79,6 +79,11 @@ export function writeSettings(
   storage: StorageLike | undefined = browserStorage(),
 ): number {
   if (!storage) return 0;
+  // Free changed or obsolete values first so a replacement that fits does not
+  // need space for both snapshots. readSettings excludes device-local keys.
+  for (const [key, value] of Object.entries(readSettings(storage))) {
+    if (settings[key] !== value) storage.removeItem(key);
+  }
   let written = 0;
   for (const [key, value] of Object.entries(settings)) {
     if (!key.startsWith(SETTINGS_PREFIX) || LOCAL_ONLY_SETTINGS.has(key)) {
@@ -87,21 +92,15 @@ export function writeSettings(
     storage.setItem(key, value);
     written += 1;
   }
-  // An absent setting means the source browser used its default. Restore
-  // that default too, without removing device identity or import versions.
-  for (const key of Object.keys(readSettings(storage))) {
-    if (!Object.hasOwn(settings, key)) storage.removeItem(key);
-  }
   return written;
 }
 
 export async function createBackup(
   now: Date = new Date(),
 ): Promise<BackupDocument> {
-  const [states, revlog] = await Promise.all([
-    db.states.toArray(),
-    db.revlog.toArray(),
-  ]);
+  const [states, revlog] = await db.transaction("r", db.states, db.revlog, () =>
+    Promise.all([db.states.toArray(), db.revlog.toArray()]),
+  );
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -134,7 +133,13 @@ export function parseBackupDocument(value: unknown): BackupDocument {
   if (!Array.isArray(value.revlog) || !value.revlog.every(isBackupReview)) {
     throw new Error("invalid backup review log");
   }
-  const settings = isRecord(value.settings) ? value.settings : {};
+  const settings = value.settings;
+  if (!isRecord(settings)) throw new Error("invalid backup settings");
+  for (const [key, setting] of Object.entries(settings)) {
+    if (key.startsWith(SETTINGS_PREFIX) && !LOCAL_ONLY_SETTINGS.has(key) && typeof setting !== "string") {
+      throw new Error("invalid backup settings");
+    }
+  }
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -216,9 +221,6 @@ export async function restoreBackup(
     });
   } catch (error) {
     if (settingsStarted && storage) {
-      // Free the partially imported values before restoring the snapshot,
-      // including when IndexedDB fails to commit after settings were written.
-      for (const key of Object.keys(readSettings(storage))) storage.removeItem(key);
       writeSettings(previousSettings, storage);
     }
     throw error;

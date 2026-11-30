@@ -86,6 +86,20 @@ describe("backup settings", () => {
     },
   );
 
+  it("reclaims space before replacing settings at quota", () => {
+    const key = "music-flashcards:";
+    const storage = memoryStorage({ [key + "a"]: "1234", [key + "b"]: "1" });
+    const set = storage.setItem;
+    storage.setItem = (name, value) => {
+      const size = Object.values({ ...storage.entries(), [name]: value }).join("").length;
+      if (size > 5) throw new Error("quota");
+      return set(name, value);
+    };
+    const incoming = { [key + "b"]: "1234", [key + "a"]: "1" };
+    writeSettings(incoming, storage);
+    expect(storage.entries()).toEqual(incoming);
+  });
+
   it("takes the app's own settings and leaves the rest of the origin alone", () => {
     const storage = memoryStorage({
       "music-flashcards:hidden-decks": '["Intervals"]',
@@ -153,6 +167,12 @@ describe("parsing a backup file", () => {
       parseBackupDocument(document({ revlog: [{ eventId: "a" }] })),
     ).toThrow(/invalid backup review log/);
   });
+
+  it.each([undefined, null, [], { "music-flashcards:hidden-decks": 7 }])(
+    "rejects malformed settings instead of resetting preferences", settings => {
+      expect(() => parseBackupDocument(document({ settings }))).toThrow("invalid backup settings");
+    },
+  );
 
   it("keeps only the settings that are strings", () => {
     const parsed = parseBackupDocument(

@@ -71,3 +71,41 @@ test('rejects a broken schedule without changing progress or settings, then acce
   await expect(page.getByRole('button', { name: 'RELOAD', exact: true })).toBeVisible();
   expect(await snapshot()).toEqual(good);
 });
+
+test("exports the schedule and answer history from one snapshot", async ({ page }) => {
+  await page.goto("/");
+  const snapshots = await page.evaluate(async () => {
+    const dbPath = "/src/lib/db.ts", backupPath = "/src/lib/backup.ts";
+    const { db } = await import(dbPath);
+    const { createBackup } = await import(backupPath);
+    await db.open();
+    const key = "concurrent-review";
+    const original = db.states.toArray;
+    let committed: Promise<void>;
+    db.states.toArray = function () {
+      const states = original.call(this);
+      // A review from another connection can arrive between the two store reads.
+      const tx = db.backendDB().transaction(["states", "revlog"], "readwrite");
+      tx.objectStore("states").put({ key });
+      tx.objectStore("revlog").add({ key, eventId: key });
+      committed = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+      return states;
+    };
+    try {
+      const first = await createBackup();
+      await committed!;
+      db.states.toArray = original;
+      const second = await createBackup();
+      return [first, second].map(snapshot => [
+        snapshot.states.some((state: { key: string }) => state.key === key),
+        snapshot.revlog.some((review: { key: string }) => review.key === key),
+      ]);
+    } finally {
+      db.states.toArray = original;
+    }
+  });
+  expect(snapshots).toEqual([[false, false], [true, true]]);
+});
