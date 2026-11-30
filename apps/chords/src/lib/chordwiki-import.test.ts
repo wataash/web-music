@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Wataru Ashihara <wataash0607@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { chordWikiText, parseChordWiki } from './chordwiki-import';
+import { chordWikiText, parseChordWiki, refreshChordWiki } from './chordwiki-import';
 import { parseChordImport } from './chord-import';
 import { chordAnnotation, chordLyric, practiceEntries, scoreContext, setImportedMetadata } from './chord-metadata';
 import { describeChord } from './chords';
@@ -74,4 +74,14 @@ describe('ChordWiki import', () => {
     expect(scoreContext(song.id, 2).length).toBe(1);
     expect(scoreContext(song.id, 2)[0].some(token => token.chordIndex === 2)).toBe(true);
   });
+});
+
+it('recovers musical chord symbols and the written minor key from retained ChordWiki text', async () => {
+  const text = '{key:B♭−}\n[F−7]one [A♭△7]two [D♭Δ7]three [B♭m]four';
+  const song = await parseChordWiki(text);
+  const expected = { originalKey: 'Bb', chords: ['F-7', 'Ab^7', 'Db^7', 'Bb-'] };
+  expect(song).toMatchObject(expected);
+  const restored = refreshChordWiki({ ...song, chords: ['Bb-'], originalKey: 'F', importedAt: 42 });
+  expect(restored).toMatchObject({ ...expected, id: song.id, importedAt: 42 });
+  expect(chordWikiText(restored)).toBe(text);
 });

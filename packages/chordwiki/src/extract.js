@@ -19,7 +19,7 @@ export function extractChordWiki(markdown) {
       else annotations.push({ chordIndex: chords.length, comments: [text] });
     } else {
       const value = token[3].trim();
-      if (/^(?:N\.C\.$|[A-G][#b♯♭]*(?=$|[\d(+\-^°ø/mM]|sus|add|aug|dim|omit|no|alt))/.test(value)) {
+      if (/^(?:N\.C\.$|[A-G][#b♯♭]*(?=$|[\d(+\-^°øΔ△−/mM]|sus|add|aug|dim|omit|no|alt))/.test(value)) {
         positions.push({ start: token.index, end: token.index + token[0].length, chordIndex: chords.length });
         chords.push(value);
       }

@@ -29,14 +29,14 @@ export function chordWikiScore(raw, positions) {
     if (directive) {
       const name = directive[1].toLowerCase();
       if (/^(c|comment|ci|comment_italic)$/.test(name)) return { kind: "comment", text: directive[2], italic: /^(ci|comment_italic)$/.test(name) };
-      const field = { label: labels[name] ?? directive[1], value: directive[2] };
+      const field = { label: Object.hasOwn(labels, name) ? labels[name] : directive[1], value: directive[2] };
       fields.push(field);
       return { kind: "field", name, text: field.value, label: field.label };
     }
     // Brackets that are not chords hold bar lines, rhythm and accents; ChordWiki
     // prints them on the chord row too.
     if (text.startsWith("[") && text.endsWith("]")) return { kind: "marker", text: text.slice(1, -1), label: "Source symbol" };
-    return { kind: text.includes("\n") ? "break" : "text", text };
+    return { kind: /[\r\n]$/.test(text) ? "break" : "text", text };
   });
   const blocks = [[]];
   for (const token of tokens) {

@@ -12,7 +12,8 @@ import { extractChordWiki } from '@web-music/chordwiki';
 
 import type { ImportedSong } from './chord-import';
 import { normalizeInputChord } from './custom-chart';
-import { formatNote, parseChordSymbol, parseNote } from './chords';
+import { parseChartKey } from './custom-chart-parser';
+import { formatNote, parseChordSymbol } from './chords';
 
 // The playlist every ChordWiki chart belongs to.
 export const CHORDWIKI_PLAYLIST = 'ChordWiki';
@@ -31,8 +32,9 @@ function chordSymbol(chord: string): string {
 // ChordWiki writes a minor key with an m; the app keeps the tonic. Without a
 // key the first chord's root stands in, and the reader can transpose from it.
 function originalKeyOf(key: string | null, chords: readonly string[]): string {
-  const written = key?.replace(/[-m]$/, '').replaceAll('♭', 'b').replaceAll('♯', '#').trim() ?? '';
-  try { return formatNote(parseNote(written)); } catch { /* No usable key directive. */ }
+  if (key) {
+    try { return parseChartKey(key).tonic; } catch { /* No usable key directive. */ }
+  }
   for (const chord of chords) {
     const parsed = parseChordSymbol(chord, true);
     if (parsed) return formatNote(parsed.root);
@@ -42,17 +44,20 @@ function originalKeyOf(key: string | null, chords: readonly string[]): string {
 
 // An edited chart keeps its id, and with it its favorite and its place.
 export async function parseChordWiki(text: string, id?: string): Promise<ImportedSong> {
-  const source = extractChordWiki(text);
-  const chords = source.chords.map(chordSymbol);
+  const data = chordWikiData(text);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   id ??= 'chordwiki-' + [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return { id, playlist: CHORDWIKI_PLAYLIST, ...data };
+}
+
+function chordWikiData(text: string) {
+  const source = extractChordWiki(text);
+  const chords = source.chords.map(chordSymbol);
   return {
-    id,
     title: source.title?.trim() || 'Untitled',
     artist: source.artist?.trim() ?? '',
     originalKey: originalKeyOf(source.originalKey, chords),
     chords,
-    playlist: CHORDWIKI_PLAYLIST,
     metadata: { comments: source.comments, annotations: source.annotations, score: source.score },
   };
 }
@@ -61,4 +66,12 @@ export async function parseChordWiki(text: string, id?: string): Promise<Importe
 // of it the way it went in.
 export function chordWikiText(song: ImportedSong): string | undefined {
   return song.metadata.score.format === 'chordwiki' ? song.metadata.score.blocks.flat().map(token => token.raw).join('') : undefined;
+}
+
+// Rebuild practice chords from the lossless source of previously imported charts.
+export function refreshChordWiki(song: ImportedSong): ImportedSong {
+  const text = chordWikiText(song);
+  if (text === undefined) return song;
+  try { return { ...song, ...chordWikiData(text) }; }
+  catch { return song; }
 }

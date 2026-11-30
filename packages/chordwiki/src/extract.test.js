@@ -33,3 +33,15 @@ test("preserves lyrics, credit, rhythm, empty measures and trailing directions w
 });
 
 test("rejects text without chords", () => assert.throws(() => extractChordWiki("text"), /No chords/));
+
+test("keeps custom directive labels serializable for browser storage", () => {
+  const { score } = extractChordWiki("{Constructor:Example}[C]");
+  assert.deepEqual(structuredClone(score).fields, [{ label: "Constructor", value: "Example" }]);
+});
+
+test("preserves rows and blank lines with mixed line endings", () => {
+  const rows = ["[C]one\r", "\r", "[G]two\r\n", "[Am]three\n"];
+  const { score } = extractChordWiki(rows.join(""));
+  assert.deepEqual(score.blocks.map(block => block.map(token => token.raw).join("")), rows);
+  assert.ok(score.blocks.every(block => block.at(-1).kind === "break"));
+});

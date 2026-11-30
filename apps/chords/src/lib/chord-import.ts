@@ -8,7 +8,7 @@ import type { ChordSong } from "./chord-songs";
 import type { SongMetadata } from "./chord-metadata";
 import { describeChord, parseNote } from "./chords";
 import { createCustomChart, refreshCustomChart } from "./custom-chart";
-import { parseChordWiki } from "./chordwiki-import";
+import { parseChordWiki, refreshChordWiki } from "./chordwiki-import";
 
 export type ChordImportFormat = "ireal" | "chordwiki" | "list";
 
@@ -68,7 +68,7 @@ function normalizeKeySymbols(note: string): string {
 // Interpret the same key annotations on fresh imports and previously saved songs.
 function restoreChartKeys(song: ImportedSong): ImportedSong {
   if (song.customText !== undefined) return refreshCustomChart(song);
-  if (song.metadata.score.format !== 'ireal') return song;
+  if (song.metadata.score.format !== 'ireal') return refreshChordWiki(song);
   let tonic = song.originalKey;
   let keys: string[] | undefined;
   for (const block of song.metadata.score.blocks) {
