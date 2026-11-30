@@ -82,7 +82,7 @@ function lexLine(line: string, lineNumber: number): ChartLexeme[] {
       continue;
     }
     let end = index + 1;
-    while (end < line.length && !/\s/u.test(line[end]) && !barAt(end)) end++;
+    while (end < line.length && !/[\s{<]/u.test(line[end]) && !barAt(end)) end++;
     const raw = line.slice(index, end);
     tokens.push({ kind: 'word', raw, value: raw });
     index = end;

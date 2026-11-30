@@ -311,6 +311,15 @@ it('keeps lyrics on the main chord across alternatives and bar repeats', () => {
   expect(events.map((_, index) => chordLyric(song.id, index))).toEqual(['one two', '', '', 'three', 'one two', 'three']);
 });
 
+it('reads lyrics and annotations directly after chord symbols', () => {
+  const chart = (source: string) => createCustomChart(source, 'Verse', 'C');
+  const compact = chart('|Am7(13)/E{hello}<soft>|G7{world}|');
+  const spaced = chart('| Am7(13)/E {hello} <soft> | G7 {world} |');
+  expect(compact.metadata).toEqual(spaced.metadata);
+  expect(compact.chords).toEqual(spaced.chords);
+  expect(exportIrealLink([compact])).toEqual(exportIrealLink([spaced]));
+});
+
 it.each(['n', 'NC', 'N.C.'])('round-trips %s as an alternate rest in an iReal link', (rest) => {
   const chart = createCustomChart(`| C7 (${rest}) G7 |`, 'Alternate rest', 'C');
   const playlist = extractIrealPlaylist(exportIrealLink([chart]));
