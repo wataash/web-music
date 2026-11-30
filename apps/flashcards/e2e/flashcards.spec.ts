@@ -1175,12 +1175,15 @@ test("sizes each part of the card by pinching it", async ({ page }) => {
   // the size it is going to be.
   await page.getByRole("button", { name: "DONE" }).click();
   const nameBefore = await nameSize();
+  const pitchSize = () => card.locator(".staff__pitch").evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const pitchBefore = await pitchSize();
   await page.getByRole("button", { name: "Deck actions" }).click();
   await page.getByRole("button", { name: "Answer size larger" }).click();
   await expect(page.getByRole("group", { name: "Answer size" })).toContainText(
     "110%",
   );
   await expect.poll(nameSize).toBeCloseTo(nameBefore * 1.1, 0);
+  await expect.poll(pitchSize).toBeCloseTo(pitchBefore * 1.1, 1);
 
   // And they are remembered for the next card.
   await page.keyboard.press("Escape");

@@ -337,7 +337,7 @@ export const CARD_CSS = `
 
 .staff__pitch {
   fill: #f3f4f6;
-  font: 17px serif;
+  font: calc(17px * var(--answer-scale, 1)) serif;
   stroke: #111827;
   stroke-width: 3px;
   stroke-linejoin: round;
