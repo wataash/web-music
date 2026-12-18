@@ -23,5 +23,5 @@ export function createChordTonesWebDeckData():WebDeckData {
     notes.push({id:nid,guid,mid:BASE+10+index,fields:[String(nid),kind,tone.root,tone.quality,chord,tone.notes.map(note=>'<span>'+note+'</span>').join(''),String(tone.count)],tags:'chord-tones'});
     cards.push({id:base+10_000_000_000+stableId(guid),nid,did:BASE+1+index,ord:0,newOrder:rank+1});
   }
-  return {models:kinds.map((kind,index)=>({mid:BASE+10+index,name:CHORD_TONE_DECKS[kind],css:DIATONIC_CSS,fieldNames:['Id','Kind','Root','Quality','Chord','Notes','Count'],templates:[{name:'Card 1',ord:0,qfmt:template(false),afmt:template(true)}]})),decks:kinds.map((kind,index)=>({did:BASE+1+index,name:CHORD_TONE_DECKS[kind],hiddenByDefault:true})),notes,cards,media:[],rootDeckNames:kinds.map(kind=>CHORD_TONE_DECKS[kind])};
+  return {models:kinds.map((kind,index)=>({mid:BASE+10+index,name:CHORD_TONE_DECKS[kind],css:DIATONIC_CSS,fieldNames:['Id','Kind','Root','Quality','Chord','Notes','Count'],templates:[{name:'Card 1',ord:0,qfmt:template(false),afmt:template(true)}]})),decks:kinds.map((kind,index)=>({did:BASE+1+index,name:CHORD_TONE_DECKS[kind],hiddenByDefault:kind === "fourNote"})),notes,cards,media:[],rootDeckNames:kinds.map(kind=>CHORD_TONE_DECKS[kind])};
 }

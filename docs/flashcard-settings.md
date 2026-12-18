@@ -106,7 +106,7 @@ Deck names wrap rather than truncate. Count columns use the maximum digit count 
 
 ## Chord-tone cards and reading size
 
-Diatonic Chords is a single, initially visible Key + Degree → Chord deck. II–V–I Progressions is also initially visible. Chord Tones (Triads) and Chord Tones (Four-note Chords) are separate experimental, initially hidden roots. Their ranges are independent of diatonic keys; they study the written basic chord forms present in Jazz 1460, most frequent first. Seventh/sixth/add-note core forms retain their spelling; tensions and slash basses are aggregated into the core form. Ambiguous power/altered chords without a specified third/fifth are excluded.
+Diatonic Chords is a single, initially visible Key + Degree → Chord deck. II–V–I Progressions and Chord Tones (Triads) are also visible by default. Chord Tones (Four-note Chords) remains experimental and hidden by default. Both Chord Tones decks’ ranges are independent of diatonic keys; they study the written basic chord forms present in Jazz 1460, most frequent first. Seventh/sixth/add-note core forms retain their spelling; tensions and slash basses are aggregated into the core form. Ambiguous power/altered chords without a specified third/fifth are excluded.
 
 All five harmony decks use the same 150% base reading size. Key names use 65% and relative-degree/source text 55% of the main diatonic symbol size; II–V–I also enlarges its key and relative-major line. Diatonic variants outside natural minor show Harmonic minor, Melodic minor, or both on front and back. Front/back keep the same question and reserved answer region. Diagram-label geometry in staff/keyboard/fretboard decks is separate from this harmony text scale.
 

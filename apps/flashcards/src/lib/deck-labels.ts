@@ -6,7 +6,6 @@
 const EXPERIMENTAL_DECK_NAMES: ReadonlySet<string> = new Set([
   "Music Staff (with Octave Numbers)",
   "Music Staff (Movable Do)",
-  "Chord Tones (Triads)",
   "Chord Tones (Four-note Chords)",
   "Intervals",
   "Interval Identification",

@@ -10,9 +10,23 @@ async function ready(page:Page){await page.goto('/');await expect(page.locator('
 async function study(page:Page,name:string){const row=page.locator(`[data-deck="${name}"]`);await expect(row).toBeVisible({timeout:30000});await row.locator('.deck-study').click({position:{x:20,y:20}});await expect(page.locator('.count.new')).not.toHaveText('0');}
 async function preferChord(page:Page,chord:string){const count=await page.evaluate(async chord=>{const path='/src/lib/db.ts';const{db}=await import(path);const ids=(await db.notes.toArray()).filter(n=>n.tags==='chord-tones'&&n.fields[4]===chord).map(n=>n.id);return db.cards.filter(c=>ids.includes(c.nid)).modify({newOrder:-1});},chord);expect(count).toBeGreaterThan(0);}
 
-test('ships two independent experimental roots and removes the old chord-notes child',async({page})=>{
- await ready(page);for(const name of Object.values(CHORD_TONE_DECKS))await expect(page.locator(`[data-deck="${name}"]`)).toHaveCount(0);
- await page.getByRole('button',{name:'CHOOSE DECKS',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Decks',exact:true});for(const name of Object.values(CHORD_TONE_DECKS)){const checkbox=dialog.getByRole('checkbox',{name:`(Experimental) ${name}`,exact:true});await expect(checkbox).not.toBeChecked();await checkbox.check();}await expect(dialog.getByRole('checkbox',{name:'Chord → Notes',exact:true})).toHaveCount(0);await dialog.getByRole('button',{name:'APPLY',exact:true}).click();for(const name of Object.values(CHORD_TONE_DECKS))await expect(page.locator(`[data-deck="${name}"]`)).toBeVisible();
+test('shows triads by default and remembers custom chord deck visibility', async ({ page }) => {
+  await ready(page);
+  const { triads, fourNote } = CHORD_TONE_DECKS;
+  await page.getByRole('button', { name: 'CHOOSE DECKS', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Decks', exact: true });
+  const three = dialog.getByRole('checkbox', { name: triads, exact: true });
+  const four = dialog.getByRole('checkbox', { name: `(Experimental) ${fourNote}`, exact: true });
+  await expect(three).toBeChecked();
+  await expect(four).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Chord → Notes', exact: true })).toHaveCount(0);
+  await three.uncheck();
+  await four.check();
+  await dialog.getByRole('button', { name: 'APPLY', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(`[data-deck="${fourNote}"]`)).toBeVisible();
+  await expect(page.locator(`[data-deck="${triads}"]`)).toHaveCount(0);
 });
 for(const [kind,chords,tones] of [['triads',['C','F','B♭'],['C','E','G']],['fourNote',['C7','G7','B♭7'],['C','E','G','B♭']]] as const)test(`${kind} introduces basic chords in Jazz 1460 frequency order independently of key ranges`,async({page})=>{
  await showAll(page);await page.addInitScript(value=>{if(window===window.top)localStorage.setItem('music-flashcards:diatonic-selections',JSON.stringify(value));},Object.fromEntries(DIATONIC_DIRECTIONS.map(d=>[d,{majorKeys:[],minorKeys:[]}])));await ready(page);await study(page,CHORD_TONE_DECKS[kind]);const frame=page.frameLocator('iframe[title="card"]');
@@ -24,7 +38,7 @@ test('shares chord notation with the independent decks and previews triad choice
 });
 
 for(const [variantId,origin] of [['minor-2-2-ø7',''],['minor-5-7-7','Harmonic / melodic minor'],['minor-7-11-°7','Harmonic minor'],['minor-4-5-7','Melodic minor']] as const)test(`shows the correct readable origin for ${variantId} on both sides`,async({page})=>{
- await page.setViewportSize({width:411,height:841});await showAll(page);const defaults=parseDiatonicSelections(null);const settings={...defaults,'degree-chord':{...defaults['degree-chord'],majorKeys:[],minorKeys:[0],relativeMajor:true,minorChords:[variantId]}};await page.addInitScript(value=>{if(window===window.top)localStorage.setItem('music-flashcards:diatonic-selections',JSON.stringify(value));},settings);await ready(page);await preferDiatonicVariant(page,variantId,0);await study(page,'Diatonic Chords');const frame=page.frameLocator('iframe[title="card"]');const question=frame.locator('.diatonic-question');await question.evaluate(()=>document.fonts.ready);if(origin)await expect(frame.locator('.diatonic-source')).toHaveText(origin);else await expect(frame.locator('.diatonic-source')).toHaveCount(0);const metrics=await question.evaluate(el=>({main:parseFloat(getComputedStyle(el).fontSize),key:parseFloat(getComputedStyle(el.querySelector('.diatonic-key')!).fontSize),relative:parseFloat(getComputedStyle(el.querySelector('.diatonic-relative')!).fontSize)}));expect(metrics.main).toBeCloseTo(61.65,1);expect(metrics.key).toBeGreaterThan(39);expect(metrics.relative).toBeGreaterThan(33);const before=await question.boundingBox();await page.getByRole('button',{name:'SHOW ANSWER',exact:true}).click();expect(await question.boundingBox()).toEqual(before);if(origin)await expect(frame.locator('.diatonic-source')).toHaveText(origin);
+ await page.setViewportSize({width:411,height:841});await showAll(page);const defaults=parseDiatonicSelections(null);const settings={...defaults,'degree-chord':{...defaults['degree-chord'],majorKeys:[],minorKeys:[0],relativeMajor:true,showCircle:false,minorChords:[variantId]}};await page.addInitScript(value=>{if(window===window.top)localStorage.setItem('music-flashcards:diatonic-selections',JSON.stringify(value));},settings);await ready(page);await preferDiatonicVariant(page,variantId,0);await study(page,'Diatonic Chords');const frame=page.frameLocator('iframe[title="card"]');const question=frame.locator('.diatonic-question');await question.evaluate(()=>document.fonts.ready);if(origin)await expect(frame.locator('.diatonic-source')).toHaveText(origin);else await expect(frame.locator('.diatonic-source')).toHaveCount(0);const metrics=await question.evaluate(el=>({main:parseFloat(getComputedStyle(el).fontSize),key:parseFloat(getComputedStyle(el.querySelector('.diatonic-key')!).fontSize),relative:parseFloat(getComputedStyle(el.querySelector('.diatonic-relative')!).fontSize)}));expect(metrics.main).toBeCloseTo(61.65,1);expect(metrics.key).toBeGreaterThan(39);expect(metrics.relative).toBeGreaterThan(33);const before=await question.boundingBox();await page.getByRole('button',{name:'SHOW ANSWER',exact:true}).click();expect(await question.boundingBox()).toEqual(before);if(origin)await expect(frame.locator('.diatonic-source')).toHaveText(origin);
 });
 
 test('retains old chord-to-notes review state when importing the split packages',async({page})=>{

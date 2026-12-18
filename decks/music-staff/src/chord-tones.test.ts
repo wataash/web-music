@@ -9,7 +9,8 @@ describe('independent chord-tone decks',()=>{
   expect(chordTones.triads[0]).toMatchObject({root:'C',quality:'',count:6570});expect(chordTones.fourNote[0]).toMatchObject({root:'C',quality:'7',count:4139});
  });
  it('generates two standalone decks and preserves existing four-note review keys and IDs',()=>{
-  const data=createChordTonesWebDeckData();expect(data.rootDeckNames).toEqual(Object.values(CHORD_TONE_DECKS));expect(data.decks).toHaveLength(2);expect(data.decks.every(d=>d.hiddenByDefault)).toBe(true);
+  const data=createChordTonesWebDeckData();expect(data.rootDeckNames).toEqual(Object.values(CHORD_TONE_DECKS));expect(data.decks).toHaveLength(2);
+  expect(data.decks.filter(d => d.hiddenByDefault).map(d => d.name)).toEqual([CHORD_TONE_DECKS.fourNote]);
   const guid='diatonic-chord-notes-Em7';const oldId=parseInt(createHash('sha256').update(guid).digest('hex').slice(0,8),16);
   const em=data.notes.find(n=>n.guid===guid)!;expect(em.id).toBe(1_800_000_100_000+oldId);expect(data.cards.find(c=>c.nid===em.id)!.id).toBe(1_810_000_000_000+oldId);expect(em.fields[5]).toBe('<span>E</span><span>G</span><span>B</span><span>D</span>');
   expect(new Set(data.notes.map(n=>n.id)).size).toBe(data.notes.length);expect(new Set(data.cards.map(c=>c.id)).size).toBe(data.cards.length);expect(new Set(data.notes.map(n=>n.guid)).size).toBe(data.notes.length);
