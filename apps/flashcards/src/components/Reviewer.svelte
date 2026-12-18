@@ -23,6 +23,7 @@ SPDX-License-Identifier: Apache-2.0
   } from "./ExtraStudyDialog.svelte";
   import NoteSettingsDialog from "./NoteSettingsDialog.svelte";
   import { type ProgressionSelection, isProgressionCard, progressionDisplayFields } from "../lib/progression-selection";
+  import { withAnswerCircle } from "../lib/diatonic-circle";
   import { diatonicDirection, diatonicDisplayFields, type DiatonicSelections } from "../lib/diatonic-selection";
   import { mediaUrls as mediaUrlsFor } from "../lib/db";
   import { cardLayoutDebugText, recordCardLayoutDebug } from "../lib/card-layout-debug";
@@ -633,6 +634,9 @@ SPDX-License-Identifier: Apache-2.0
       fields[name] = item!.note.fields[i] ?? "";
     });
     Object.assign(fields, chordToneDisplayFields(item.note, diatonicNotationPreference.chords), diatonicDisplayFields(item.note, diatonicNotationPreference.value, diatonicNotationPreference.chords), progressionDisplayFields(item.note, diatonicNotationPreference.value, diatonicNotationPreference.chords));
+    const direction = diatonicDirection(item.note);
+    const showCircle = direction ? noteSelections.diatonic[direction].showCircle
+      : isProgressionCard(item.note) && noteSelections.progressions.showCircle;
     const front = renderTemplate(item.template.qfmt, fields);
     const html =
       (positioning && harmonyCard ? !layoutAnswerPreview : phase === "question")
@@ -642,7 +646,7 @@ SPDX-License-Identifier: Apache-2.0
             FrontSide: front,
           });
     return buildCardDocument({
-      html: resolveMediaReferences(html, mediaUrls),
+      html: resolveMediaReferences(withAnswerCircle(html, item.note, showCircle), mediaUrls),
       css: item.model.css + CARD_FONT_CSS,
       nightMode,
       keyboardKeys: deckSettings.keyboardKeys,
@@ -661,10 +665,7 @@ SPDX-License-Identifier: Apache-2.0
           : undefined,
       variables: {
         "--progression-relative-display": noteSelections.progressions.relativeMajor ? "block" : "none",
-        "--diatonic-relative-display": (() => {
-          const direction = diatonicDirection(item.note);
-          return direction && noteSelections.diatonic[direction].relativeMajor ? "block" : "none";
-        })(),
+        "--diatonic-relative-display": direction && noteSelections.diatonic[direction].relativeMajor ? "block" : "none",
         ...fretWindowVariables(drawnFretWindow),
         // Keep an already visible card drawable until the queue selects an
         // in-range card after Apply.
@@ -740,7 +741,7 @@ SPDX-License-Identifier: Apache-2.0
 
   // Display-only hints must not reset the current question or its revealed side.
   const studySelectionKey = $derived(JSON.stringify(noteSelections, (key, value) =>
-    key === "relativeMajor" ? undefined : value instanceof Set ? [...value] : value));
+    key === "relativeMajor" || key === "showCircle" ? undefined : value instanceof Set ? [...value] : value));
 
   $effect(() => {
     void deckName;

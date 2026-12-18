@@ -32,7 +32,7 @@ const selections = {
   movableDoStaff: parseMovableDoStaffSelections(null),
   movableDoKeys: new Set(DEFAULT_MOVABLE_DO_KEYS),
   diatonic: parseDiatonicSelections(null),
-  progressions: { majorKeys: [0], minorKeys: [0], relativeMajor:true },
+  progressions: { majorKeys: [0], minorKeys: [0], showCircle: true, relativeMajor:true },
 };
 
 describe("note selection", () => {

@@ -3,6 +3,7 @@ SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import DiatonicNotationSelect from "./DiatonicNotationSelect.svelte";
+  import SettingChange from "./SettingChange.svelte";
   import RelativeMajorDegreeToggle from "./RelativeMajorDegreeToggle.svelte";
   import { db } from "../lib/db";
   import type { QueueItem } from "../lib/study";
@@ -30,6 +31,9 @@ SPDX-License-Identifier: Apache-2.0 -->
   let relativeMajor = $state(untrack(() => target?.kind === "progression"
     ? noteSelections.progressions.relativeMajor
     : direction ? noteSelections.diatonic[direction].relativeMajor : false));
+  let showCircle = $state(untrack(() => target?.kind === "progression"
+    ? noteSelections.progressions.showCircle
+    : direction ? noteSelections.diatonic[direction].showCircle : false));
   let back = $state(false);
   let row = $state<DeckPreviewRow | null>(null);
   let error = $state("");
@@ -65,15 +69,15 @@ SPDX-License-Identifier: Apache-2.0 -->
     .diatonic-question, .diatonic-answer { font-size:30px; }
     .diatonic-key { margin-bottom:6px; }
     .diatonic-relative, .progression-relative, .diatonic-source { margin-top:4px; }
-  ` } }, back, true, noteSelections.fretboardFretCount, minorNotation, chordNotation) : "");
+  ` } }, back, true, noteSelections.fretboardFretCount, minorNotation, chordNotation, showCircle) : "");
 
   function apply() {
     if (harmony) {
       setDiatonicNotation(minorNotation);
       for (const option of CHORD_NOTATION_OPTIONS) setChordNotation(option.key, chordNotation[option.key]);
     }
-    if (target?.kind === "progression") onprogressionselectionchange({ ...noteSelections.progressions, relativeMajor });
-    if (direction) ondiatonicselectionchange({ ...noteSelections.diatonic, [direction]: { ...noteSelections.diatonic[direction], relativeMajor } });
+    if (target?.kind === "progression") onprogressionselectionchange({ ...noteSelections.progressions, relativeMajor, showCircle });
+    if (direction) ondiatonicselectionchange({ ...noteSelections.diatonic, [direction]: { ...noteSelections.diatonic[direction], relativeMajor, showCircle } });
     onclose();
   }
 </script>
@@ -95,6 +99,17 @@ SPDX-License-Identifier: Apache-2.0 -->
       <DiatonicNotationSelect bind:minorNotation bind:chordNotation showDegrees={target?.kind !== "chord-tones"} triads={target?.kind === "chord-tones" && target.setting.triads} />
       {#if direction || target?.kind === "progression"}
         <p class="scope">Additional information for this deck</p>
+        <SettingChange modified={!showCircle} settingName="Circle of fifths" onreset={() => showCircle = true}>
+          {#snippet heading()}
+            <label class="circle-toggle" for="answer-circle">
+              <input id="answer-circle" type="checkbox" checked={showCircle} onchange={event => {
+                showCircle = event.currentTarget.checked;
+                back = true;
+              }} />
+              Show circle of fifths on answers
+            </label>
+          {/snippet}
+        </SettingChange>
         <RelativeMajorDegreeToggle checked={relativeMajor} defaultChecked={target?.kind === "progression"} onchange={value => relativeMajor = value} />
       {/if}
     {/if}
@@ -103,6 +118,8 @@ SPDX-License-Identifier: Apache-2.0 -->
 </dialog>
 
 <style>
+  .circle-toggle { display:flex; align-items:center; gap:12px; min-height:48px; font-size:1rem; }
+  .circle-toggle input { flex-shrink:0; width:20px; height:20px; }
   dialog { width:min(100% - 32px,680px); max-height:min(90dvh,900px); padding:0; border:0; border-radius:12px; background:var(--surface); color:var(--on-surface); overflow:hidden; }
   dialog[open] { display:flex; flex-direction:column; }
   dialog:modal { overscroll-behavior:contain; }

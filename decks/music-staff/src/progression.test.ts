@@ -45,9 +45,11 @@ it("validates independent major and minor key selections, including empty ranges
   for (const keys of [defaults.majorKeys, defaults.minorKeys]) {
     expect([...keys].sort((a,b)=>a-b)).toEqual([-5,-4,-3,-2,-1,0,1,2,3,4,5]);
   }
+  expect(defaults.showCircle).toBe(true);
+  expect(parseProgressionSelection({ showCircle: false }).showCircle).toBe(false);
   expect(defaults.relativeMajor).toBe(true);
-  expect(parseProgressionSelection({majorKeys:[0],minorKeys:[]})).toEqual({majorKeys:[0],minorKeys:[],relativeMajor:true});
-  expect(parseProgressionSelection({majorKeys:[0],minorKeys:[],relativeMajor:false})).toEqual({majorKeys:[0],minorKeys:[],relativeMajor:false});
+  expect(parseProgressionSelection({majorKeys:[0],minorKeys:[]})).toEqual({majorKeys:[0],minorKeys:[],showCircle:true,relativeMajor:true});
+  expect(parseProgressionSelection({majorKeys:[0],minorKeys:[],relativeMajor:false})).toEqual({majorKeys:[0],minorKeys:[],showCircle:true,relativeMajor:false});
   const selected = parseProgressionSelection({ majorKeys: [], minorKeys: [-2, -2, 999, "0"] });
-  expect(selected).toEqual({ majorKeys: [], minorKeys: [-2], relativeMajor:true });
+  expect(selected).toEqual({ majorKeys: [], minorKeys: [-2], showCircle:true, relativeMajor:true });
 });

@@ -130,12 +130,12 @@ export function diatonicChord(fifths: number, variant: DiatonicVariant, notation
 export type DiatonicContext = Readonly<{ fifths: number; variant: string }>;
 export type DiatonicSelection = Readonly<{
   majorKeys: readonly number[]; minorKeys: readonly number[];
-  minorChords: readonly string[]; relativeMajor: boolean;
+  minorChords: readonly string[]; showCircle: boolean; relativeMajor: boolean;
 }>;
 export type DiatonicSelections = Readonly<Record<DiatonicDirection, DiatonicSelection>>;
 export function defaultDiatonicSelection(): DiatonicSelection {
   return { majorKeys: [0,-1,-2], minorKeys: [0,-1],
-    minorChords: DIATONIC_VARIANTS.filter(v => v.mode === "minor" && v.defaultOn).map(v => v.id), relativeMajor: false };
+    minorChords: DIATONIC_VARIANTS.filter(v => v.mode === "minor" && v.defaultOn).map(v => v.id), showCircle: true, relativeMajor: false };
 }
 export function parseDiatonicSelections(value: unknown): DiatonicSelections {
   const record = value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -151,7 +151,7 @@ export function parseDiatonicSelections(value: unknown): DiatonicSelections {
     const minorChords = Array.isArray(values)
       ? DIATONIC_VARIANTS.filter(v => v.mode === "minor" && (v.scales.includes("natural") || values.includes(v.id))).map(v => v.id)
       : defaults.minorChords;
-    return [direction, { majorKeys: keys("majorKeys"), minorKeys: keys("minorKeys"), minorChords, relativeMajor: row.relativeMajor === true }];
+    return [direction, { majorKeys: keys("majorKeys"), minorKeys: keys("minorKeys"), minorChords, showCircle: row.showCircle !== false, relativeMajor: row.relativeMajor === true }];
   })) as DiatonicSelections;
 }
 export function contextSelected(context: DiatonicContext, selection: DiatonicSelection): boolean {

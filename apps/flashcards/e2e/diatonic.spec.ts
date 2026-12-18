@@ -269,3 +269,55 @@ for (const example of [
     }else await expect(dialog.getByRole('region',{name:'Major chords',exact:true})).toHaveCount(0);
   });
 }
+
+for (const quality of ["7", "°7"] as const) {
+  test(`shows the seven natural roots and the minor ${quality} answer`, async ({ page, shot }) => {
+    const variant = DIATONIC_VARIANTS.find(v => v.mode === "minor" && v.quality === quality && v.degree === (quality === "7" ? 4 : 6))!;
+    await page.emulateMedia({ colorScheme: "dark" });
+    const imported = page.waitForEvent("console", {
+      predicate: message => message.text().startsWith("[Music Flashcards] automatically imported"),
+    });
+    await page.goto("/");
+    await imported;
+    await preferDiatonicVariant(page, variant.id, 0);
+    await page.locator('[data-deck="Diatonic Chords"] .deck-study').click();
+    const frame = page.frameLocator('iframe[title="card"]');
+    await expect(frame.locator(".diatonic-key")).toHaveText("A minor");
+    const circle = frame.locator(".answer-circle");
+    await expect(circle).toHaveCount(1);
+    await page.getByRole("button", { name: "Deck actions" }).click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    const dialog = page.getByRole("dialog", { name: "Appearance" });
+    const toggle = dialog.getByLabel("Show circle of fifths on answers");
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
+    await expect(dialog.frameLocator("iframe").locator(".answer-circle")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Reset Circle of fifths to default" }).click();
+    await expect(toggle).toBeChecked();
+    await expect(dialog.frameLocator("iframe").locator(".answer-circle")).toBeVisible();
+    await shot("circle-preview-" + quality);
+    await dialog.getByRole("button", { name: "APPLY" }).click();
+    await expect(circle).toHaveCount(1);
+    await expect(circle).toBeHidden();
+    const question = frame.locator(".diatonic-question");
+    const before = await question.boundingBox();
+    await page.getByRole("button", { name: "SHOW ANSWER" }).click();
+    await expect(circle).toBeVisible();
+    await expect(circle.locator(".selected text")).toHaveText(quality === "7" ? "E" : "G♯");
+    await expect(circle.locator(".member text, .selected:not(.raised) text")).toHaveText(
+      ["C", "a", "G", quality === "7" ? "E" : "e", "b", "F", "d"],
+    );
+    expect(await question.boundingBox()).toEqual(before);
+    await expect(circle).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole("button", { name: /AGAIN/ })).toBeVisible();
+    await shot("circle-answer-" + quality);
+    await page.getByRole("button", { name: "Deck actions" }).click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    await toggle.uncheck();
+    await dialog.getByRole("button", { name: "APPLY" }).click();
+    await expect(circle).toHaveCount(0);
+    await page.reload();
+    await expect(frame.locator(".diatonic-key")).toBeVisible();
+    await expect(circle).toHaveCount(0);
+  });
+}

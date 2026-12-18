@@ -36,6 +36,10 @@ for (const example of [
     expect(await question.boundingBox()).toEqual(before);
     if (example.mode === "minor") await expect(relative).toBeVisible();
     await expect(frame.locator(".diatonic-relative, svg.staff, svg.keyboard, .diatonic-notes")).toHaveCount(0);
+    await expect(frame.locator(".answer-circle .selected text")).toHaveText(
+      example.mode === "major" ? ["C", "G", "d"] : ["a", "E", "b"],
+    );
+    await expect(frame.locator(".answer-circle")).toBeInViewport({ ratio: 0.99 });
     await shot(`${example.mode}-back`);
   });
 }
@@ -65,7 +69,7 @@ test("selects major/minor keys independently on the circle, with cancel and relo
   await dialog.getByRole("button", { name: "G minor", exact: true }).click();
   await shot("progression-key-selection");
   await dialog.getByRole("button", { name: "APPLY", exact: true }).click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("music-flashcards:ii-v-i-keys")!))).toEqual({ majorKeys: [-1], minorKeys: [-2], relativeMajor:true });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("music-flashcards:ii-v-i-keys")!))).toEqual({ majorKeys: [-1], minorKeys: [-2], showCircle:true, relativeMajor:true });
   await page.reload();
   await openDeckSettings(row);
   await expect(dialog.getByRole("button", { name: "F major", exact: true })).toHaveAttribute("aria-pressed", "true");

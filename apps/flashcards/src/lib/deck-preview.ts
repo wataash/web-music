@@ -10,6 +10,7 @@ import { DEFAULT_STAFF_NOTE_SELECTION, staffCardVariables } from "./staff-note-s
 import { buildCardDocument, renderTemplate, resolveMediaReferences } from "./template";
 import { CARD_FONT_CSS } from "./note-font-css";
 import { chordToneDisplayFields } from "./chord-tone-selection";
+import { withAnswerCircle } from "./diatonic-circle";
 import { progressionDisplayFields } from "./progression-selection";
 import { diatonicDisplayFields, DEFAULT_CHORD_NOTATION, type ChordNotation, type MinorDegreeNotation } from "./diatonic-selection";
 
@@ -52,7 +53,7 @@ export function representativeCards(data: DeckData, fretCount = DEFAULT_FRETBOAR
 }
 
 /** A standalone iframe document; no database, storage, or object URL lifetime. */
-export function previewDocument(row: DeckPreviewRow, back: boolean, showKeyboard: boolean, fretCount = DEFAULT_FRETBOARD_FRET_COUNT, minorNotation: MinorDegreeNotation = "im7", chordNotation: ChordNotation = DEFAULT_CHORD_NOTATION): string {
+export function previewDocument(row: DeckPreviewRow, back: boolean, showKeyboard: boolean, fretCount = DEFAULT_FRETBOARD_FRET_COUNT, minorNotation: MinorDegreeNotation = "im7", chordNotation: ChordNotation = DEFAULT_CHORD_NOTATION, showCircle = true): string {
   const fields = Object.fromEntries(row.model.fieldNames.map((name, index) =>
     [name, row.note.fields[index] ?? ""],
   ));
@@ -69,7 +70,7 @@ export function previewDocument(row: DeckPreviewRow, back: boolean, showKeyboard
     return [filename, `data:${mime};charset=utf-8,${encodeURIComponent(data)}`];
   }));
   return buildCardDocument({
-    html: resolveMediaReferences(html, mediaUrls),
+    html: resolveMediaReferences(withAnswerCircle(html, row.note, showCircle), mediaUrls),
     css: row.model.css + CARD_FONT_CSS,
     nightMode: true,
     keyboardKeys: DEFAULT_DECK_CARD_SETTINGS.keyboardKeys,

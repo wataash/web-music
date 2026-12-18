@@ -49,7 +49,7 @@ describe("deck-list scroll position", () => {
         initialScrollTop: 480,
         noteSelections: {
           diatonic: parseDiatonicSelections(null),
-          progressions: { majorKeys: [0], minorKeys: [0], relativeMajor:true },
+          progressions: { majorKeys: [0], minorKeys: [0], showCircle: true, relativeMajor:true },
           circle: {
             noteToCell: DEFAULT_CIRCLE_NOTE_SELECTION,
             intervals: DEFAULT_CIRCLE_NOTE_SELECTION,

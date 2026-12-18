@@ -4,7 +4,7 @@ import { MAJOR_KEYS } from "@web-music/music-staff-core";
 import { DIATONIC_VARIANTS, chordQualityLabel, diatonicChord, diatonicDegreeLabel, relativeMajorDegreeLabel,
   DEFAULT_CHORD_NOTATION, type ChordNotation, type MinorDegreeNotation, type Tonality } from "./diatonic";
 export const PROGRESSION_ROOT = "II–V–I Progressions";
-export type ProgressionSelection = Readonly<{ majorKeys: readonly number[]; minorKeys: readonly number[]; relativeMajor: boolean }>;
+export type ProgressionSelection = Readonly<{ majorKeys: readonly number[]; minorKeys: readonly number[]; showCircle: boolean; relativeMajor: boolean }>;
 export function parseProgressionSelection(value: unknown): ProgressionSelection {
   const row = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const keys = (field: "majorKeys" | "minorKeys") => {
@@ -12,7 +12,7 @@ export function parseProgressionSelection(value: unknown): ProgressionSelection 
     if (Array.isArray(row[field])) return all.filter(fifths => (row[field] as unknown[]).includes(fifths));
     return all.filter(fifths => fifths >= -5 && fifths <= 5);
   };
-  return { majorKeys: keys("majorKeys"), minorKeys: keys("minorKeys"), relativeMajor: row.relativeMajor !== false };
+  return { majorKeys: keys("majorKeys"), minorKeys: keys("minorKeys"), showCircle: row.showCircle !== false, relativeMajor: row.relativeMajor !== false };
 }
 export function iiVIGroups(mode: Tonality) {
   const qualities = mode === "major" ? ["m7", "7", "Δ7"] : ["ø7", "7", "m7"];
