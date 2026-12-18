@@ -135,7 +135,7 @@ SPDX-License-Identifier: Apache-2.0
   <label>
     <input
       type="radio"
-      name={`staff-note-preset-${clef}`}
+      name={`staff-note-preset-${deckLabel}`}
       checked={preset === "basic"}
       onchange={() => choosePreset("basic")}
     />
@@ -144,7 +144,7 @@ SPDX-License-Identifier: Apache-2.0
   <label>
     <input
       type="radio"
-      name={`staff-note-preset-${clef}`}
+      name={`staff-note-preset-${deckLabel}`}
       checked={preset === "advanced"}
       onchange={() => choosePreset("advanced")}
     />
@@ -153,7 +153,7 @@ SPDX-License-Identifier: Apache-2.0
   <label>
     <input
       type="radio"
-      name={`staff-note-preset-${clef}`}
+      name={`staff-note-preset-${deckLabel}`}
       checked={preset === "esoteric"}
       onchange={() => choosePreset("esoteric")}
     />
@@ -162,7 +162,7 @@ SPDX-License-Identifier: Apache-2.0
   <label>
     <input
       type="radio"
-      name={`staff-note-preset-${clef}`}
+      name={`staff-note-preset-${deckLabel}`}
       checked={preset === "custom"}
       disabled
     />

@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 
 import { createWebDeckData, type WebDeckData } from "./apkg";
 import { createWebDeckArtifacts } from "./generate";
+import { createMixedClefsDeck } from "./mixed-clefs";
 import { createMovableDoWebDeckData } from "./movable-do";
 
 const { values } = parseArgs({
@@ -20,17 +21,18 @@ const document = {
   deck: mergeDecks(
     createWebDeckData(artifacts.notes, artifacts.media),
     createMovableDoWebDeckData(),
+    createMixedClefsDeck(),
   ),
 } as const;
 
-function mergeDecks(first: WebDeckData, second: WebDeckData): WebDeckData {
+function mergeDecks(...parts: WebDeckData[]): WebDeckData {
   return {
-    models: [...first.models, ...second.models],
-    decks: [...first.decks, ...second.decks],
-    notes: [...first.notes, ...second.notes],
-    cards: [...first.cards, ...second.cards],
-    media: [...first.media, ...second.media],
-    rootDeckNames: [...first.rootDeckNames, ...second.rootDeckNames],
+    models: parts.flatMap(part => part.models),
+    decks: parts.flatMap(part => part.decks),
+    notes: parts.flatMap(part => part.notes),
+    cards: parts.flatMap(part => part.cards),
+    media: parts.flatMap(part => part.media),
+    rootDeckNames: parts.flatMap(part => part.rootDeckNames),
   };
 }
 

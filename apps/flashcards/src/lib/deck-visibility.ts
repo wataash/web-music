@@ -40,7 +40,7 @@ const CHILD_ORDER_BY_PARENT = new Map<string, readonly string[]>([
     "(Experimental) Circle of Fifths::(Experimental) Intervals",
     ["♭3", "Δ3"],
   ],
-  ["Music Staff", ["Staff → Note"]],
+  ["Music Staff", ["Staff → Note", "Mixed Clefs"]],
   ["Music Staff (Movable Do)", ["Staff → Solfege"]],
   [
     "Music Staff (Movable Do)::Staff → Solfege",

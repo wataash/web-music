@@ -8,6 +8,7 @@ import { DEFAULT_FRET_WINDOW, fretWindowVariables } from "./guitar-interval-sele
 import { DEFAULT_FRETBOARD_FRET_COUNT, includesFretboardFretCard } from "./fretboard-card";
 import { DEFAULT_STAFF_NOTE_SELECTION, staffCardVariables } from "./staff-note-selection";
 import { buildCardDocument, renderTemplate, resolveMediaReferences } from "./template";
+import { mixedStaffFields } from "./mixed-clefs";
 import { CARD_FONT_CSS } from "./note-font-css";
 import { chordToneDisplayFields } from "./chord-tone-selection";
 import { withAnswerCircle } from "./diatonic-circle";
@@ -57,6 +58,7 @@ export function previewDocument(row: DeckPreviewRow, back: boolean, showKeyboard
   const fields = Object.fromEntries(row.model.fieldNames.map((name, index) =>
     [name, row.note.fields[index] ?? ""],
   ));
+  Object.assign(fields, mixedStaffFields(row.note));
   Object.assign(fields, chordToneDisplayFields(row.note, chordNotation), diatonicDisplayFields(row.note, minorNotation, chordNotation), progressionDisplayFields(row.note, minorNotation, chordNotation));
   const front = renderTemplate(row.template.qfmt, fields);
   const html = back

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Wataru Ashihara <wataash0607@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
+import { DEFAULT_MIXED_CLEFS } from "./mixed-clefs";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_CIRCLE_NOTE_SELECTION } from "./circle-note-selection";
@@ -29,6 +30,7 @@ const selections = {
   guitarTuning: DEFAULT_GUITAR_TUNING,
   intervalPairs: new Set(DEFAULT_INTERVAL_PAIR_SELECTION),
   staff: DEFAULT_STAFF_NOTE_SELECTION,
+  mixedClefs: DEFAULT_MIXED_CLEFS,
   movableDoStaff: parseMovableDoStaffSelections(null),
   movableDoKeys: new Set(DEFAULT_MOVABLE_DO_KEYS),
   diatonic: parseDiatonicSelections(null),

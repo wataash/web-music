@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Wataru Ashihara <wataash0607@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
+import { DEFAULT_MIXED_CLEFS } from "../lib/mixed-clefs";
 import { mount, tick, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 
@@ -62,6 +63,7 @@ describe("deck-list scroll position", () => {
           guitarTuning: DEFAULT_GUITAR_TUNING,
           intervalPairs: new Set(DEFAULT_INTERVAL_PAIR_SELECTION),
           staff: DEFAULT_STAFF_NOTE_SELECTION,
+          mixedClefs: DEFAULT_MIXED_CLEFS,
           movableDoStaff: parseMovableDoStaffSelections(null),
           movableDoKeys: new Set([0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5]),
         },
@@ -85,6 +87,7 @@ describe("deck-list scroll position", () => {
         onguitardifficultychange: () => {},
         onfretwindowchange: () => {},
         onintervalpairselectionchange: () => {},
+        onmixedclefschange: () => {},
         onstaffnoteselectionchange: () => {},
         onmovabledokeyselectionchange: () => {},
         ondiatonicselectionchange: () => {},

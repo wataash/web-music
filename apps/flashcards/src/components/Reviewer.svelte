@@ -138,6 +138,7 @@ SPDX-License-Identifier: Apache-2.0
   import { isFretboardCard, isFretboardNoteToPositionsCard } from "../lib/fretboard-card";
   import { isMovableDoDeck } from "../lib/movable-do-key-selection";
   import { noteTuning, type Tuning } from "../lib/guitar-tuning";
+  import { mixedStaffFields } from "../lib/mixed-clefs";
   import { isPianoKeyboardCard, isStaffReadingCard } from "../lib/staff-card";
 
   let {
@@ -156,6 +157,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange,
     onguitartuningchange,
     onintervalpairselectionchange,
+    onmixedclefschange,
     onstaffnoteselectionchange,
     onmovabledokeyselectionchange,
     ondiatonicselectionchange,
@@ -186,6 +188,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange: (overrides: Readonly<Record<string, boolean>>) => void;
     onguitartuningchange: (tuning: Tuning) => void;
     onintervalpairselectionchange: (selection: readonly string[]) => void;
+    onmixedclefschange: (selection: NoteSelections["mixedClefs"]) => void;
     onstaffnoteselectionchange: (selection: StaffNoteSelection, solfege: MovableDoStaffSelections) => void;
     onmovabledokeyselectionchange: (selection: readonly number[]) => void;
     ondiatonicselectionchange: (selection: DiatonicSelections) => void;
@@ -575,7 +578,7 @@ SPDX-License-Identifier: Apache-2.0
   );
 
   const staffOrIntervalCard = $derived(item !== null && (
-    isStaffReadingCard(item.note) ||
+    item.note.tags === "mixed-clefs" || isStaffReadingCard(item.note) ||
     isGuitarIntervalCard(item.note) || isIntervalCard(item.note)
   ));
   const revealAnswerOnDiagramTap = $derived(
@@ -677,6 +680,7 @@ SPDX-License-Identifier: Apache-2.0
     item.model.fieldNames.forEach((name, i) => {
       fields[name] = note.fields[i] ?? "";
     });
+    Object.assign(fields, mixedStaffFields(note, noteSelections.mixedClefs));
     Object.assign(fields, chordToneDisplayFields(note, diatonicNotationPreference.chords), diatonicDisplayFields(note, diatonicNotationPreference.value, diatonicNotationPreference.chords), progressionDisplayFields(note, diatonicNotationPreference.value, diatonicNotationPreference.chords));
     const direction = diatonicDirection(note);
     const showCircle = direction ? noteSelections.diatonic[direction].showCircle
@@ -1493,6 +1497,7 @@ SPDX-License-Identifier: Apache-2.0
     {onguitaroverrideschange}
     {onguitartuningchange}
     {onintervalpairselectionchange}
+    {onmixedclefschange}
     {onstaffnoteselectionchange}
     {onmovabledokeyselectionchange}
     {ondiatonicselectionchange}

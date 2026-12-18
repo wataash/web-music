@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 Wataru Ashihara <wataash0607@gmail.co
 SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { DEFAULT_MIXED_CLEFS, MIXED_CLEFS_KEY, loadMixedClefs, type MixedClefs } from "./lib/mixed-clefs";
   import { PROGRESSION_SELECTION_KEY, parseProgressionSelection, type ProgressionSelection } from "./lib/progression-selection";
   import { DIATONIC_SELECTION_KEY, parseDiatonicSelections, type DiatonicSelections } from "./lib/diatonic-selection";
   import { onMount } from "svelte";
@@ -142,6 +143,7 @@ SPDX-License-Identifier: Apache-2.0
   let intervalSelection = $state<CircleNoteSelection>(
     DEFAULT_CIRCLE_NOTE_SELECTION,
   );
+  let mixedClefs = $state(DEFAULT_MIXED_CLEFS);
   let staffNoteSelection = $state<StaffNoteSelection>(
     DEFAULT_STAFF_NOTE_SELECTION,
   );
@@ -173,6 +175,7 @@ SPDX-License-Identifier: Apache-2.0
     guitarOverrides,
     guitarTuning,
     intervalPairs: new Set(intervalPairSelection),
+    mixedClefs,
     staff: staffNoteSelection,
     movableDoStaff,
     movableDoKeys: new Set(movableDoKeys),
@@ -284,6 +287,12 @@ SPDX-License-Identifier: Apache-2.0
     } catch {
       // The preference is optional when storage is unavailable.
     }
+    void refresh();
+  }
+
+  function setMixedClefs(selection: MixedClefs): void {
+    mixedClefs = selection;
+    try { localStorage.setItem(MIXED_CLEFS_KEY, JSON.stringify(selection)); } catch { /* Storage unavailable. */ }
     void refresh();
   }
 
@@ -637,6 +646,7 @@ SPDX-License-Identifier: Apache-2.0
     } catch {
       staffNoteSelection = DEFAULT_STAFF_NOTE_SELECTION;
     }
+    mixedClefs = loadMixedClefs();
     movableDoStaff = loadMovableDoStaffSelections(localStorage, staffNoteSelection);
     try {
       diatonicSelections = parseDiatonicSelections(JSON.parse(localStorage.getItem(DIATONIC_SELECTION_KEY) ?? "null"));
@@ -749,6 +759,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange={setGuitarOverrides}
     onguitartuningchange={(tuning) => void setGuitarTuning(tuning)}
     onintervalpairselectionchange={setIntervalPairSelection}
+    onmixedclefschange={setMixedClefs}
     onstaffnoteselectionchange={setStaffNoteSelection}
     onmovabledokeyselectionchange={setMovableDoKeys}
     ondiatonicselectionchange={setDiatonicSelections}
@@ -788,6 +799,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange={setGuitarOverrides}
     onguitartuningchange={(tuning) => void setGuitarTuning(tuning)}
     onintervalpairselectionchange={setIntervalPairSelection}
+    onmixedclefschange={setMixedClefs}
     onstaffnoteselectionchange={setStaffNoteSelection}
     onmovabledokeyselectionchange={setMovableDoKeys}
     ondiatonicselectionchange={setDiatonicSelections}

@@ -72,6 +72,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange,
     onguitartuningchange,
     onintervalpairselectionchange,
+    onmixedclefschange,
     onstaffnoteselectionchange,
     onmovabledokeyselectionchange,
     ondiatonicselectionchange,
@@ -108,6 +109,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange: (overrides: Readonly<Record<string, boolean>>) => void;
     onguitartuningchange: (tuning: Tuning) => void;
     onintervalpairselectionchange: (selection: readonly string[]) => void;
+    onmixedclefschange: (selection: NoteSelections["mixedClefs"]) => void;
     onstaffnoteselectionchange: (selection: StaffNoteSelection, solfege: MovableDoStaffSelections) => void;
     onmovabledokeyselectionchange: (selection: readonly number[]) => void;
     ondiatonicselectionchange: (selection: DiatonicSelections) => void;
@@ -615,6 +617,7 @@ SPDX-License-Identifier: Apache-2.0
     {onguitaroverrideschange}
     {onguitartuningchange}
     {onintervalpairselectionchange}
+    {onmixedclefschange}
     {onstaffnoteselectionchange}
     {onmovabledokeyselectionchange}
     {ondiatonicselectionchange}

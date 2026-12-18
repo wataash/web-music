@@ -18,6 +18,7 @@ import {
   ledgerSteps,
   LOWEST_STAFF_STEP,
   parsePitch,
+  pitchAtStaffStep,
   STAFF_LINE_COUNT,
   staffStep,
   type Clef,
@@ -411,24 +412,6 @@ export function renderStaffSvg({
     frame.height + (label === undefined ? 0 : geometry.answerHeight),
   );
 
-  const lines = Array.from({ length: geometry.lineCount }, (_, lineIndex) => {
-    const line = lineIndex + 1;
-    const y = staffStepY(geometry, 2 * lineIndex);
-    return `<line class="staff__line" data-line="${line}" x1="${geometry.startX}" y1="${y}" x2="${geometry.endX}" y2="${y}"/>`;
-  }).join("");
-  const ledgerLines =
-    step === undefined
-      ? ""
-      : ledgerSteps(step)
-          .map((ledgerStep) => {
-            const y = staffStepY(geometry, ledgerStep);
-            return `<line class="staff__ledger-line" data-step="${ledgerStep}" x1="${geometry.noteCenterX - geometry.ledgerHalfWidth}" y1="${y}" x2="${geometry.noteCenterX + geometry.ledgerHalfWidth}" y2="${y}"/>`;
-          })
-          .join("");
-  const noteHead =
-    step === undefined
-      ? ""
-      : `<g class="staff__note" data-step="${step}" data-x="${geometry.noteCenterX}" data-y="${staffStepY(geometry, step)}"><path class="staff__note-head" fill-rule="evenodd" d="${noteHeadPath(geometry, geometry.noteCenterX, staffStepY(geometry, step))}"/></g>`;
   const labelText =
     label === undefined
       ? ""
@@ -449,13 +432,58 @@ export function renderStaffSvg({
     labels,
     `<style>${staffStyles(geometry)}</style>`,
     background,
-    lines,
-    renderClef(geometry, clef),
-    ledgerLines,
-    noteHead,
+    staffContents(geometry, step, renderClef(geometry, clef)),
     labelText,
     "</svg>",
   ].join("");
+}
+
+function staffContents(geometry: StaffGeometry, step: number | undefined, symbols: string): string {
+  const lines = Array.from({ length: geometry.lineCount }, (_, lineIndex) => {
+    const line = lineIndex + 1;
+    const y = staffStepY(geometry, 2 * lineIndex);
+    return `<line class="staff__line" data-line="${line}" x1="${geometry.startX}" y1="${y}" x2="${geometry.endX}" y2="${y}"/>`;
+  }).join("");
+  const ledgerLines =
+    step === undefined
+      ? ""
+      : ledgerSteps(step)
+          .map((ledgerStep) => {
+            const y = staffStepY(geometry, ledgerStep);
+            return `<line class="staff__ledger-line" data-step="${ledgerStep}" x1="${geometry.noteCenterX - geometry.ledgerHalfWidth}" y1="${y}" x2="${geometry.noteCenterX + geometry.ledgerHalfWidth}" y2="${y}"/>`;
+          })
+          .join("");
+  const noteHead =
+    step === undefined
+      ? ""
+      : `<g class="staff__note" data-step="${step}" data-x="${geometry.noteCenterX}" data-y="${staffStepY(geometry, step)}"><path class="staff__note-head" fill-rule="evenodd" d="${noteHeadPath(geometry, geometry.noteCenterX, staffStepY(geometry, step))}"/></g>`;
+  return lines + symbols + ledgerLines + noteHead;
+}
+
+// A single written position has a different pitch under each clef.
+export function renderMixedStaffSvg(clefs: readonly Clef[], step: number, range: readonly number[]): string {
+  if (!clefs.length || !Number.isInteger(step) || step < LOWEST_STAFF_STEP || step > HIGHEST_STAFF_STEP) {
+    throw new RangeError("Invalid mixed-clef staff");
+  }
+  const width = clefs.length <= 2 ? 274 : 344;
+  const geometry = { ...CARD_STAFF_GEOMETRY, width, endX: width - 16, noteCenterX: width - 54 };
+  const frames = clefs.map(clef => staffFrame(clef, [...range, step], geometry));
+  const top = Math.min(...frames.map(frame => frame.top));
+  const bottom = Math.max(...frames.map(frame => frame.top + frame.height));
+  const spacing = (width - 100) / clefs.length;
+  const centers = clefs.map((_, i) => 16 + (i + .5) * spacing);
+  const symbols = clefs.map((clef, i) => {
+    const bounds = staffMusicGlyphBounds(CLEF_GLYPHS[clef], geometry.lineGap);
+    return renderClef({ ...geometry, clefX: centers[i] - bounds.width / 2 }, clef);
+  }).join("");
+  const answers = clefs.map((clef, i) =>
+    `<text x="${centers[i]}" y="${bottom + 25}" text-anchor="middle">${formatPitch(pitchAtStaffStep(clef, step))}</text>`,
+  ).join("");
+  return `<svg class="staff mixed-staff" xmlns="http://www.w3.org/2000/svg" viewBox="0 ${top} ${width} ${bottom - top + 48}">
+    <style>${staffStyles(geometry)}</style>
+    ${staffContents(geometry, step, symbols)}
+    <g class="mixed-answers" fill="#fcd34d" font-size="${clefs.length <= 2 ? 26 : 31}">${answers}</g>
+  </svg>`;
 }
 
 function validatePitch(clef: Clef, pitch: string): Pitch {

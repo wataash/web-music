@@ -24,6 +24,7 @@ SPDX-License-Identifier: Apache-2.0
   import { diatonicNotationPreference } from "../lib/diatonic-notation.svelte";
   import type { DiatonicSelections } from "../lib/diatonic-selection";
   import SettingsDialog from "./SettingsDialog.svelte";
+  import MixedClefSettings from "./MixedClefSettings.svelte";
   import StaffNoteSettings from "./StaffNoteSettings.svelte";
   import StaffScaleReference from "./StaffScaleReference.svelte";
   import type {
@@ -55,6 +56,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange,
     onguitartuningchange,
     onintervalpairselectionchange,
+    onmixedclefschange,
     onstaffnoteselectionchange,
     onmovabledokeyselectionchange,
     ondiatonicselectionchange,
@@ -77,6 +79,7 @@ SPDX-License-Identifier: Apache-2.0
     onguitaroverrideschange: (overrides: Readonly<Record<string, boolean>>) => void;
     onguitartuningchange: (tuning: Tuning) => void;
     onintervalpairselectionchange: (selection: readonly string[]) => void;
+    onmixedclefschange: (selection: NoteSelections["mixedClefs"]) => void;
     onstaffnoteselectionchange: (selection: StaffNoteSelection, solfege: MovableDoStaffSelections) => void;
     onmovabledokeyselectionchange: (selection: readonly number[]) => void;
     ondiatonicselectionchange: (selection: DiatonicSelections) => void;
@@ -87,6 +90,7 @@ SPDX-License-Identifier: Apache-2.0
   // One draft per kind of setting rather than per section: the four clefs
   // share a staff selection, and a circle deck's two rings share theirs, so a
   // section writes its own part of the draft and the rest is left alone.
+  let mixedClefs = $state(untrack(() => noteSelections.mixedClefs));
   let staff = $state<StaffNoteSelection>(
     untrack(() => ({ ...noteSelections.staff })),
   );
@@ -174,6 +178,7 @@ SPDX-License-Identifier: Apache-2.0
   // each kind once, however many decks under the one being studied asked for
   // it.
   function apply(): void {
+    if (targetKinds.has("mixed-clefs")) onmixedclefschange(mixedClefs);
     if (targetKinds.has("progression")) onprogressionselectionchange(progressions);
     if (targetKinds.has("diatonic")) ondiatonicselectionchange(diatonic);
     if (movableDoDecks || sections.some((target) => target.kind === "staff")) onstaffnoteselectionchange(staff, movableDoStaff);
@@ -313,6 +318,8 @@ SPDX-License-Identifier: Apache-2.0
           onpreview={onpreviewfretwindow}
           onchange={(selection) => (fretWindow = selection)}
         />
+      {:else if target.kind === "mixed-clefs"}
+        <MixedClefSettings selection={mixedClefs} onchange={value => mixedClefs = value} />
       {:else if target.kind === "staff"}
         <StaffNoteSettings
           clef={target.setting.clef}

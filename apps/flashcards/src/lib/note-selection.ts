@@ -8,6 +8,7 @@ import {
   type CircleNoteDeckSetting,
   type CircleNoteSelections,
 } from "./circle-note-selection";
+import type { MixedClefs } from "./mixed-clefs";
 import { CHORD_TONE_DECKS } from "./chord-tone-selection";
 import type { NoteRow } from "./db";
 import { isProgressionDeck, includesProgressionCard, type ProgressionSelection } from "./progression-selection";
@@ -53,6 +54,7 @@ export type NoteSelections = Readonly<{
   // notes in the database are already that instrument's.
   guitarTuning: Tuning;
   intervalPairs: ReadonlySet<string>;
+  mixedClefs: MixedClefs;
   staff: StaffNoteSelection;
   movableDoStaff: MovableDoStaffSelections;
   movableDoKeys: ReadonlySet<number>;
@@ -64,6 +66,7 @@ export function includesSelectedNote(
   note: Pick<NoteRow, "fields" | "tags">,
   selections: NoteSelections,
 ): boolean {
+  if (note.tags === "mixed-clefs") return selections.mixedClefs.steps.includes(Number(note.fields[0]));
   return (
     includesCircleNoteCard(note, selections.circle) &&
     includesFretboardNoteCard(note, selections.fretboardNotes) &&
@@ -83,6 +86,7 @@ export function isGuitarDeckTarget(target: DeckSettingsTarget): boolean {
 
 // Which settings panel a deck's gear opens, or null when it has no gear.
 export type DeckSettingsTarget =
+  | Readonly<{ kind: "mixed-clefs"; setting: { deckLabel: string } }>
   | Readonly<{ kind: "chord-tones"; setting: Readonly<{ deckLabel:string; triads:boolean }> }>
   | Readonly<{ kind: "progression"; setting: Readonly<{ deckLabel: string }> }>
   | Readonly<{ kind: "diatonic"; setting: Readonly<{ deckLabel: string; directions: readonly DiatonicDirection[] }> }>
@@ -101,6 +105,7 @@ export type DeckSettingsTarget =
 export function deckSettingsTarget(
   deckName: string,
 ): DeckSettingsTarget | null {
+  if (deckName === "Music Staff::Mixed Clefs") return { kind: "mixed-clefs", setting: { deckLabel: "Mixed Clefs" } };
   if (Object.values(CHORD_TONE_DECKS).includes(deckName as typeof CHORD_TONE_DECKS[keyof typeof CHORD_TONE_DECKS])) return {kind:"chord-tones",setting:{deckLabel:deckName,triads:deckName===CHORD_TONE_DECKS.triads}};
   if (isProgressionDeck(deckName)) return { kind: "progression", setting: { deckLabel: "II–V–I Progressions" } };
   const diatonic = diatonicDeckSetting(deckName);
