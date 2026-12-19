@@ -9,6 +9,9 @@ SPDX-License-Identifier: Apache-2.0
   import { CLEFS, CLEF_LABELS, MAJOR_KEYS_BY_SIGNATURE } from "@web-music/music-staff-core";
 
   import CircleNoteSettings from "./CircleNoteSettings.svelte";
+  import ChordToneReference from "./ChordToneReference.svelte";
+  import HarmonyReference from "./HarmonyReference.svelte";
+  import MixedClefReference from "./MixedClefReference.svelte";
   import CircleReference from "./CircleReference.svelte";
   import FretboardNoteSettings from "./FretboardNoteSettings.svelte";
   import FretboardReference from "./FretboardReference.svelte";
@@ -127,7 +130,7 @@ SPDX-License-Identifier: Apache-2.0
   ));
   const sections = $derived.by(() => {
     const result: DeckSettingsTarget[] = targets.filter((target) =>
-      target.kind !== "guitar-instrument" && target.kind !== "movable-do-keys" && target.kind !== "circle-cells" && target.kind !== "diatonic" && target.kind !== "progression",
+      target.kind !== "chord-tones" && target.kind !== "guitar-instrument" && target.kind !== "movable-do-keys" && target.kind !== "circle-cells" && target.kind !== "diatonic" && target.kind !== "progression",
     ).filter((target) => !(target.kind === "staff" && target.setting.movableDo && movableDoKeys.length === 0));
     if (movableDoDecks && movableDoKeys.length > 0 && !result.some((target) => target.kind === "staff" && target.setting.movableDo)) {
       result.push(...CLEFS.map((clef): DeckSettingsTarget => ({
@@ -235,11 +238,6 @@ SPDX-License-Identifier: Apache-2.0
   {#if diatonicDirections.length > 0}
     <DiatonicSettings minorNotation={diatonicNotationPreference.value} chordNotation={diatonicNotationPreference.chords} directions={diatonicDirections} selection={diatonic} onchange={value => diatonic = value} />
   {/if}
-  {#each sections as target}
-    {#if target.kind === "chord-tones"}
-      <p class="hint">Most common chords first · iReal Pro Jazz 1460</p>
-    {/if}
-  {/each}
   {#if guitarDecks}
     <InstrumentSettings
       tuning={guitarTuning}
@@ -353,6 +351,21 @@ SPDX-License-Identifier: Apache-2.0
   {#if letterStaffClef !== undefined}
     <StaffScaleReference solfege={false} initialClef={letterStaffClef} />
   {/if}
+  {#if targetKinds.has("mixed-clefs")}
+    <MixedClefReference selection={mixedClefs} />
+  {/if}
+  {#if diatonicDirections.length}
+    <HarmonyReference selection={diatonic[diatonicDirections[0]]} />
+  {/if}
+  {#if targetKinds.has("progression")}
+    <HarmonyReference selection={progressions} />
+  {/if}
+  {#each targets as target}
+    {#if target.kind === "chord-tones"}
+      <p class="hint">Most common chords first · iReal Pro Jazz 1460</p>
+      <ChordToneReference triads={target.setting.triads} />
+    {/if}
+  {/each}
 </SettingsDialog>
 
 <style>

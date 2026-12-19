@@ -53,6 +53,10 @@ II–V–I defaults to showing its hint, including for previously saved key rang
 Harmony, staff and interval cards can preview answers in Arrange card. Answer labels scale with the staff, keys or frets. Previewing does not
 reveal or rate the study card; leaving arrangement restores its original side.
 
+## Answer references
+
+What to ask includes collapsible, read-only tables. Mixed Clefs follows the chosen clefs and dims positions outside the draft range. Select a row or use − / + to move the example note. Diatonic Chords and II–V–I show the draft selection by default and can also show all keys. Chord Tones keeps the Jazz 1460 frequency rank when filtering by root or sorting by root or chord type. Chord symbols follow Appearance. Reference controls never change the study range or progress.
+
 ## Other settings that benefit from a live preview
 
 | Setting | Current location | Recommendation |

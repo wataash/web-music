@@ -7,12 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 
   // A folded view of every answer a deck can ask for, to read before or
   // between reviews. It changes nothing the deck asks.
-  let { title, children }: { title: string; children: Snippet } = $props();
+  let { title, children, lazy = false }: { title: string; children: Snippet; lazy?: boolean } = $props();
+  let open = $state(false);
 </script>
 
-<details class="reference">
+<details class="reference" bind:open>
   <summary>{title}</summary>
-  {@render children()}
+  {#if open || !lazy}{@render children()}{/if}
 </details>
 
 <style>
