@@ -69,6 +69,7 @@ test("keeps zoom and position per key count across navigation and reset", async 
   await staffDeck.click({ position: { x: 20, y: 20 } });
   await expect.poll(scale).toBe("1");
   await arrange(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await page.getByRole("button", { name: "DONE", exact: true }).click();
   await page.getByRole("button", { name: "Back", exact: true }).click();

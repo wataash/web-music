@@ -969,6 +969,7 @@ test("turns the card sideways while it is being arranged", async ({
   // The card is the screen while it is being arranged, so every turn is one
   // press and the card behind the press is what answers it.
   await arrangeCard(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   const clockwise = page.getByRole("button", { name: "Rotate clockwise" });
   const anticlockwise = page.getByRole("button", {
     name: "Rotate anticlockwise",
@@ -1039,6 +1040,7 @@ test("puts the answer buttons where they are dragged", async ({
 
   // Turning the card leaves them where they are — the edge is asked for, not
   // taken from the turn.
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Rotate clockwise" }).click();
   const turned = (await showAnswer.boundingBox())!;
   expect(turned.width).toBeGreaterThan(turned.height);
@@ -1107,6 +1109,7 @@ test("puts the answer buttons where they are dragged", async ({
   // bring that edge down.
   await placeAnswerAt(page, 380, 700);
   await expect(bar).toContainText("Right bottom");
+  await page.getByRole("button", { name: "More", exact: true }).click();
   const anticlockwise = page.getByRole("button", {
     name: "Rotate anticlockwise",
   });
@@ -1162,6 +1165,7 @@ test("sizes each part of the card by pinching it", async ({ page }) => {
 
   // Only that part: the keyboard beside it keeps the size it had.
   expect((await keyboard.boundingBox())!.width).toBeCloseTo(keyboardBefore, 0);
+  const nameBefore = await nameSize();
   await wheelOver(page, keyboard, -2);
   await expect(bar).toContainText("Keyboard");
   await expect
@@ -1169,24 +1173,11 @@ test("sizes each part of the card by pinching it", async ({ page }) => {
     .toBeLessThan(keyboardBefore);
   expect(await staffWidth()).toBeCloseTo(staffGrown, 0);
 
-  // The answer's name is not a part of its own — a question side has none at
-  // all to take hold of — so it is stepped from the sheet. It is written over
-  // the keyboard and sized against it, so it is measured once the keyboard is
-  // the size it is going to be.
-  await page.getByRole("button", { name: "DONE" }).click();
-  const nameBefore = await nameSize();
-  const pitchSize = () => card.locator(".staff__pitch").evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-  const pitchBefore = await pitchSize();
-  await page.getByRole("button", { name: "Deck actions" }).click();
-  await page.getByRole("button", { name: "Answer size larger" }).click();
-  await expect(page.getByRole("group", { name: "Answer size" })).toContainText(
-    "110%",
-  );
-  await expect.poll(nameSize).toBeCloseTo(nameBefore * 1.1, 0);
-  await expect.poll(pitchSize).toBeCloseTo(pitchBefore * 1.1, 1);
+  const keyboardAfter = (await keyboard.boundingBox())!.width;
+  await expect.poll(nameSize).toBeCloseTo(nameBefore * keyboardAfter / keyboardBefore, 0);
 
-  // And they are remembered for the next card.
-  await page.keyboard.press("Escape");
+  // Done remembers both sizes for the next card.
+  await bar.getByRole("button", { name: "DONE" }).click();
   await page.getByRole("button", { name: "GOOD" }).click();
   await expect.poll(staffWidth).toBeCloseTo(staffGrown, 0);
 });
@@ -1315,7 +1306,7 @@ test("moves one part of the card without moving the rest", async ({
 
   await arrangeCard(page);
   const bar = page.getByRole("group", { name: "Arrange card" });
-  await expect(bar).toContainText("Drag to move");
+  await expect(bar).toContainText("Pinch to resize");
   await shot("moving-card-parts");
 
   // The card is the screen: the part is dragged where it is wanted rather
@@ -1359,15 +1350,23 @@ test("moves one part of the card without moving the rest", async ({
   await study(page, "Treble Clef");
   expectNear((await staff.boundingBox())!.x, moved.x);
 
+  const saved = () => page.evaluate(() => localStorage.getItem("music-flashcards:card-layouts"));
+  const prior = await saved();
   await arrangeCard(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Reset" }).click();
   const reset = (await staff.boundingBox())!;
   expectNear(reset.x, staffBefore.x);
   expectNear(reset.y, staffBefore.y);
 
-  // The back button leaves the mode, as it closes every other screen.
+  // Back discards both the reset and the subsequent drag.
+  await dragBy(page, keyboard, { x: 0, y: 65 });
+  expectNear((await keyboard.boundingBox())!.y, keyboardBefore.y + 65);
   await page.goBack();
   await expect(bar).toBeHidden();
+  expectNear((await staff.boundingBox())!.x, moved.x);
+  expectNear((await keyboard.boundingBox())!.y, rowAfter.y);
+  expect(await saved()).toBe(prior);
   await expect(page.getByRole("button", { name: "SHOW ANSWER" })).toBeVisible();
 });
 
@@ -1454,6 +1453,7 @@ test("drags a part in the card's own directions", async ({ page }) => {
   const staff = card.locator(".diagram:not(.keyboard)");
 
   await arrangeCard(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Rotate clockwise" }).click();
   const before = (await staff.boundingBox())!;
   await dragBy(page, staff, { x: -50, y: 0 });
@@ -1472,6 +1472,7 @@ test("keeps the card turned after leaving the deck", async ({ page }) => {
 
   const rotator = page.locator(".card-rotator");
   await arrangeCard(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Rotate clockwise" }).click();
   await expect(rotator).toHaveClass(/clockwise/);
   await page.getByRole("button", { name: "DONE" }).click();
@@ -1757,9 +1758,13 @@ test("selects 41 interval keys", async ({ page }) => {
   await openDeckList(page);
   await studyIntervals(page);
   await arrangeCard(page);
+  await page.getByRole("button", { name: "Keyboard", exact: true }).click();
   await page.getByRole("combobox", { name: "Keyboard keys", exact: true }).selectOption("41");
   const card = page.frameLocator('iframe[title="card"]');
   await expect(card.locator("svg.keyboard-svg")).toHaveAttribute("data-key-count", "41");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Arrange card" })).toBeHidden();
+  await expect(card.locator("svg.keyboard-svg")).not.toHaveAttribute("data-key-count", "41");
 });
 
 test("captures repeated mobile arrange drags", async ({ page, browserName }) => {
@@ -1771,7 +1776,8 @@ test("captures repeated mobile arrange drags", async ({ page, browserName }) => 
   await studyIntervals(page);
   await arrangeCard(page);
   // Keep native touches clear of the toolbar controls, including on CI fonts.
-  await page.getByRole("button", { name: "Move toolbar to bottom", exact: true }).click();
+  const moveDown = page.getByRole("button", { name: "Move toolbar to bottom", exact: true });
+  if (await moveDown.isVisible()) await moveDown.click();
   const card = page.frameLocator('iframe[title="card"]');
   const keyboard = card.locator('[data-card-part="keyboard"]');
   await expect(card.locator("html")).toHaveAttribute("data-positioning", "");
@@ -1817,11 +1823,13 @@ test("captures repeated mobile arrange drags", async ({ page, browserName }) => 
   });
   const pinched = (await keyboard.boundingBox())!;
   await session.send("Input.dispatchTouchEvent", {
-    type: "touchMove", touchPoints: [{ id: 2, x: x + 30, y: y + 40 }],
+    type: "touchMove", touchPoints: [{ id: 2, x: x + 30, y: y + 60 }],
   });
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  // Saved offsets use thousandths of the card size, so allow two CSS pixels.
-  await expect.poll(async () => Math.abs((await keyboard.boundingBox())!.y - pinched.y - 40)).toBeLessThan(2);
+  // End clear of the centre snap zone. Saved offsets use thousandths of the card size, so allow two CSS pixels.
+  await expect.poll(async () => Math.abs((await keyboard.boundingBox())!.y - pinched.y - 60)).toBeLessThan(2);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => keyboard.boundingBox()).toEqual(box);
   await session.detach();
 });
 
@@ -1861,6 +1869,7 @@ test("moves parts after reopening a saved staff layout", async ({ page, browserN
   expect(log).toContain('"action":"open"');
   expect(log).toContain('"action":"pointerdown"');
   expect(log).toContain('"action":"pointerup"');
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await help.getByRole("button", { name: /debug log/ }).click();
   expect(await help.getByRole("textbox", { name: "Layout debug log" }).inputValue()).toContain('"action":"reset-before"');

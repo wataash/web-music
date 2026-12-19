@@ -5,6 +5,21 @@ import { musicGlyphScript } from "@web-music/music-notation";
 
 const FLASHCARD_GLYPH_SCRIPT = musicGlyphScript("engraved");
 
+const FIT_FRET_LABELS = `<script>
+  // Measure the engraved label including padding. Its size already follows
+  // fret width in cqw, so this ratio survives zoom and fret count changes.
+  document.fonts.ready.then(() => {
+    for (const label of document.querySelectorAll(".fret-window-board .fret-name.answer")) {
+      const board = label.closest(".fret-window-board");
+      const width = board.getBoundingClientRect().width / Number(board.dataset.frets);
+      const actual = label.getBoundingClientRect().width;
+      if (width > 0 && actual > width * 0.94) {
+        label.style.setProperty("--answer-scale", width * 0.94 / actual);
+      }
+    }
+  });
+</script>`;
+
 // Minimal Anki card-template renderer: {{Field}}, {{#Field}}...{{/Field}},
 // {{^Field}}...{{/Field}}, {{FrontSide}}. Filters ({{text:Field}} etc.) are
 // ignored except that the field name after the last ":" is used. Unknown
@@ -176,18 +191,30 @@ html { overflow-x: clip; }
    in a row as wide as the card, and a box that size says nothing about where
    the keyboard is. A part whose content is words has no such drawing in it and
    is outlined itself. */
-[data-positioning] [data-card-part]
+[data-card-part][data-selected] { --part-outline: 2px solid #42a5f5; }
+/* Staff SVGs crop unused ledger lines. Outline the visible height of the row. */
+[data-outlines] [data-card-part][data-staff]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--staff-width);
+  margin-inline: auto;
+  pointer-events: none;
+}
+[data-outlines] [data-card-part][data-staff]::after,
+[data-outlines] [data-card-part]:not([data-staff])
   > :is(img, svg, .keyboard-frame, .fret-window),
-[data-positioning]
+[data-outlines]
   [data-card-part]:not(:has(> :is(img, svg, .keyboard-frame, .fret-window))) {
-  outline: 2px dashed rgb(252 211 77 / 0.85);
-  outline-offset: 3px;
+  outline: var(--part-outline, 1px dashed rgb(148 163 184 / 0.65));
+  /* Rows clip overflow. Keep all four sides inside the drawing. */
+  outline-offset: -2px;
 }
 ${variables === "" ? "" : `:root { ${variables} }\n`}${options.css}
 </style>
 </head>
 <body class="card${nightClasses}">${options.html}
-${FLASHCARD_GLYPH_SCRIPT}</body>
+${FLASHCARD_GLYPH_SCRIPT}${options.html.includes("fret-window-board") ? FIT_FRET_LABELS : ""}</body>
 </html>`;
 }
 

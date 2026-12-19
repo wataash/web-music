@@ -4,7 +4,7 @@ import { test, expect, openDeckSettings } from './fixtures';
 import type { Page } from '@playwright/test';
 test.beforeEach(async({page})=>{
   await page.setViewportSize({width:411,height:841});
-  await page.addInitScript(()=>{if(window===window.top){localStorage.setItem('music-flashcards:hidden-decks','[]');localStorage.setItem('music-flashcards:layout-help-seen','true');}});
+  await page.addInitScript(()=>{if(window===window.top){localStorage.setItem('music-flashcards:hidden-decks','[]');}});
   await page.goto('/');
   await expect(page.locator('[data-deck="Guitar Fretboard"]')).toBeVisible({timeout:30000});
 });
@@ -12,6 +12,7 @@ async function settings(page:Page,deck:string){await openDeckSettings(page.locat
 async function study(page:Page,deck:string){await page.locator(`[data-deck="${deck}"] .deck-study`).click({position:{x:20,y:20}});await expect(page.locator('.count.new')).not.toHaveText('0');}
 async function menu(page:Page){await page.getByRole('button',{name:'Deck actions',exact:true}).click();return page.getByRole('menu');}
 async function arrange(page:Page){await menu(page);await page.getByRole('menuitem',{name:'Arrange card',exact:true}).click();return page.getByRole('group',{name:'Arrange card',exact:true});}
+async function part(page: Page, name: string) { await page.getByRole('button', {name, exact:true}).click(); }
 function reset(page:Page,name:string){return page.getByRole('button',{name:`Reset ${name} to default`,exact:true});}
 
 test('range reset is a draft; Cancel preserves saved selections and Apply persists defaults',async({page})=>{
@@ -36,19 +37,29 @@ test('guitar range, map and fret sides reset independently',async({page})=>{
  await reset(page,'Learning range').click();await expect(d.locator('#guitar-difficulty')).toHaveValue('10');await expect(d.locator('#fret-reach-right')).toHaveValue('4');
  await reset(page,'Frets below the root').click();await expect(d.locator('#fret-reach-left')).toHaveValue('3');await expect(d.locator('#fret-reach-right')).toHaveValue('4');
 });
-test('arrange resets rotation, frets and height separately and saves immediately',async({page})=>{
+test('arrange resets rotation, frets and height separately before saving',async({page})=>{
  await study(page,'Guitar Fretboard::Note → Positions');await arrange(page);
- await page.getByLabel('Fretboard frets',{exact:true}).selectOption('12');await page.getByLabel('Fretboard height',{exact:true}).fill('1.5');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).click();
- await reset(page,'Rotation').click();await expect(reset(page,'Rotation')).toHaveCount(0);await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1.5');
+ await part(page,'Fretboard');await page.getByLabel('Fretboard frets',{exact:true}).selectOption('12');await page.getByLabel('Fretboard height',{exact:true}).fill('1.5');await part(page,'‹ Card');await part(page,'More');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).click();
+ await reset(page,'Rotation').click();await expect(reset(page,'Rotation')).toHaveCount(0);await part(page,'Fretboard');await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1.5');
  await reset(page,'Fretboard frets').click();await expect(page.getByLabel('Fretboard frets',{exact:true})).toHaveValue('24');await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1.5');
  await reset(page,'Fretboard height').click();await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1');
- await page.reload();await arrange(page);await expect(reset(page,'Fretboard height')).toHaveCount(0);await expect(page.getByLabel('Fretboard frets',{exact:true})).toHaveValue('24');
+ await page.reload();await arrange(page);await part(page,'Fretboard');await expect(reset(page,'Fretboard height')).toHaveCount(0);await expect(page.getByLabel('Fretboard frets',{exact:true})).toHaveValue('24');
 });
+test('Arrange card previews answers without a separate size control', async ({page}) => {
+  await study(page, 'Intervals');
+  const bar = await arrange(page);
+  const preview = bar.getByLabel('Preview answer');
+  await expect(preview).toBeChecked();
+  await expect(bar.getByRole('group', {name:'Answer size'})).toHaveCount(0);
+  await preview.uncheck();
+  await expect(preview).not.toBeChecked();
+});
+
 test('menu resets restore each factory value without toggling neighbouring settings',async({page})=>{
- await study(page,'Intervals');let m=await menu(page);for(const name of ['Sound','Minimize app bar','Front: root note','Front: answer note'])await m.getByRole('menuitemcheckbox',{name,exact:true}).click();await m.getByLabel('Answer size larger',{exact:true}).click();
- for(const name of ['Answer size','Sound','Minimize app bar','Front: root note','Front: answer note']){await expect(reset(page,name)).toBeVisible();}
+ await study(page,'Intervals');let m=await menu(page);for(const name of ['Sound','Minimize app bar','Front: root note','Front: answer note'])await m.getByRole('menuitemcheckbox',{name,exact:true}).click();await expect(m.getByLabel('Answer size larger')).toHaveCount(0);
+ for(const name of ['Sound','Minimize app bar','Front: root note','Front: answer note']){await expect(reset(page,name)).toBeVisible();}
  await reset(page,'Sound').click();await expect(m.getByRole('menuitemcheckbox',{name:'Sound',exact:true})).toHaveAttribute('aria-checked','true');await expect(reset(page,'Front: root note')).toBeVisible();
- for(const name of ['Answer size','Minimize app bar','Front: root note','Front: answer note'])await reset(page,name).click();
+ for(const name of ['Minimize app bar','Front: root note','Front: answer note'])await reset(page,name).click();
  await expect(m.locator('.reset-setting')).toHaveCount(0);
  await page.reload();m=await menu(page);await expect(m.locator('.reset-setting')).toHaveCount(0);
 });
@@ -59,7 +70,7 @@ for(const [deck,ring] of [['(Experimental) Circle of Fifths::Note → Cell::Note
  const d=await settings(page,deck);await d.getByRole('radio',{name:'Advanced',exact:true}).check();await reset(page,`${ring} notes`).click();await expect(d.getByRole('radio',{name:'Basic',exact:true})).toBeChecked();await expect(reset(page,`${ring} notes`)).toHaveCount(0);
 });
 for(const [deck,label,value,name,expected] of [['Music Staff (with Octave Numbers)::Staff → Note::Treble Clef','Piano keys','49','Piano keys','88'],['Intervals','Keyboard keys','25','Keyboard keys','37'],['Music Staff (Movable Do)::Staff → Solfege::Treble Clef','Reference keyboard keys','37','Keyboard range','25']])test(`${deck} resets its keyboard count`,async({page})=>{
- await study(page,deck);await arrange(page);const count=page.getByLabel(label,{exact:true});if(label==='Reference keyboard keys')await count.fill(value);else await count.selectOption(value);await page.getByRole('button',{name:'Rotate clockwise',exact:true}).click();await reset(page,name).click();await expect(count).toHaveValue(expected);await expect(reset(page,'Rotation')).toBeVisible();
+ await study(page,deck);await arrange(page);await part(page,'Keyboard');const count=page.getByLabel(label,{exact:true});if(label==='Reference keyboard keys')await count.fill(value);else await count.selectOption(value);await part(page,'‹ Card');await part(page,'More');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).click();await expect(reset(page,'Rotation')).toBeVisible();await part(page,'Keyboard');await reset(page,name).click();await expect(count).toHaveValue(expected);
 });
 test('optional keyboard and deck visibility restore shipped defaults',async({page})=>{
  await study(page,'Music Staff (Movable Do)::Staff → Solfege::Treble Clef');const m=await menu(page);await m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true}).click();await reset(page,'Keyboard').click();await expect(m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true})).toHaveAttribute('aria-checked','true');
@@ -77,6 +88,6 @@ test('selected-part and answer-button resets act on the live card',async({page})
 test.describe('touch reset buttons',()=>{
  test.use({hasTouch:true,isMobile:true});
  test('resets height over a rotated card',async({page})=>{
-  await study(page,'Guitar Fretboard::Note → Positions');await arrange(page);await page.getByRole('button',{name:'Rotate clockwise',exact:true}).tap();await page.getByLabel('Fretboard height',{exact:true}).fill('1.5');await reset(page,'Fretboard height').tap();await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1');await expect(reset(page,'Rotation')).toBeVisible();
+  await study(page,'Guitar Fretboard::Note → Positions');await arrange(page);await part(page,'More');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).tap();await part(page,'Fretboard');await page.getByLabel('Fretboard height',{exact:true}).fill('1.5');await reset(page,'Fretboard height').tap();await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1');await part(page,'‹ Card');await expect(reset(page,'Rotation')).toBeVisible();
  });
 });

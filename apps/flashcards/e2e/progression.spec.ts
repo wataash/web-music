@@ -92,7 +92,6 @@ test('shows all six notation controls in Appearance with previews, apply and can
     if(window!==window.top)return;
     localStorage.setItem('music-flashcards:hidden-decks','[]');
     if(!localStorage.getItem('music-flashcards:ii-v-i-keys'))localStorage.setItem('music-flashcards:ii-v-i-keys',JSON.stringify({majorKeys:[0],minorKeys:[]}));
-    localStorage.setItem('music-flashcards:layout-help-seen','true');
   });
   await page.goto('/');
   await expect(page.locator('[data-deck="Guitar Fretboard"]')).toBeVisible({timeout:30000});

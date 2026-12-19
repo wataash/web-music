@@ -50,14 +50,13 @@ Chord spellings are shared across harmony decks; the relative-major hint is
 saved independently for each deck direction and for II–V–I. The independent Chord Tones decks have no key/degree context. Four-note cards show the four chord spelling controls; triads show only the minor-chord spelling choices, without a seventh.
 II–V–I defaults to showing its hint, including for previously saved key ranges.
 
-The harmony card can preview its answer during arrangement. This does not
+Harmony, staff and interval cards can preview answers in Arrange card. Answer labels scale with the staff, keys or frets. Previewing does not
 reveal or rate the study card; leaving arrangement restores its original side.
 
 ## Other settings that benefit from a live preview
 
 | Setting | Current location | Recommendation |
 | --- | --- | --- |
-| Answer size | Deck actions, for staff/interval cards | Put beside the answer in Arrange card; an answer preview is needed to judge the size. |
 | Optional keyboard on/off | Deck actions | Put beside keyboard range in Arrange card. |
 | Front: root note / answer note | Deck actions, Intervals | Offer in Arrange card with an explicit front preview. |
 | Minimize app bar | Deck actions | Offer in Arrange card because it changes available space. |
@@ -89,7 +88,11 @@ Verify `e2e/ui-typography.spec.ts` and the affected settings/arrangement flows.
 
 Flashcards uses a blue line and an individual reset icon only when a setting differs from its factory default. Study ranges compare selections as sets; staff ranges reset the current clef and key, and circle ranges reset the current ring. Guitar shape overrides compare against the current learning range and fret window. Resetting a draft still requires Apply; Cancel discards it.
 
-Arrange card offers individual resets for rotation, counts, fretboard height, answer-button position and the selected part's scale/position. Keyboard part resets affect only the current key count. The existing whole-layout Reset remains available. Sound, app-bar visibility, optional keyboard, front-note switches, answer size use the same indicator. In Choose decks, each row that differs from its shipped visibility has a blue line; toggles have no reset button. Instrument/tuning, temporary previews, navigation and study-history deletion do not use it.
+In Arrange card, tap a part to see its controls. A blue outline marks the selection, and grey dashed outlines mark other movable parts. Collapse the toolbar with the chevron to hide the outlines and keep Undo, Redo and Done available. Tap ‹ Card or empty space to return to card-wide controls. The sample arrows cycle through the study card and up to four examples from the same subdeck, template and selected range, including high and low staff positions or long labels where available. Previewing does not grade or advance the study card.
+
+Dragging keeps about 44 CSS pixels of the part within reach on each axis, or the full dimension if smaller. Dragging hides the toolbar and shows guides when a part snaps to the centre of the card or another part. Undo and Redo (Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z) step through up to 100 edits in the current session. Each drag, pinch or slider gesture counts once. Done saves the entire edit. Cancel, browser Back and Escape discard all changes since opening the editor, including resets and fret count changes.
+
+Arrange card offers individual resets for rotation, counts, fretboard height, answer-button position and the selected part's scale/position. Keyboard part resets affect only the current key count. The existing whole-layout Reset remains available. Sound, app-bar visibility, optional keyboard and front-note switches use the same indicator. In Choose decks, each row that differs from its shipped visibility has a blue line; toggles have no reset button. Instrument/tuning, temporary previews, navigation and study-history deletion do not use it.
 
 Settings dialogs use the footer Cancel action and browser Back to dismiss without applying changes. They have no duplicate header close button. The reviewer retains its Back action for standalone PWA navigation.
 

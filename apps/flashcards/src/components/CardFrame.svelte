@@ -5,6 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
 
+  import { alignmentTargets, snapAxis } from "../lib/arrangement";
   import type { CardTap } from "../lib/card-audio";
   import { recordCardLayoutDebug } from "../lib/card-layout-debug";
   import {
@@ -22,11 +23,14 @@ SPDX-License-Identifier: Apache-2.0
     scales,
     variables,
     positioning = false,
+    collapsed = false,
+    selectedPart,
     oncardtap,
+    ongesture,
+    onselectpart,
     onpartmove,
     onpartscale,
     oncardturn,
-    onpartsettled,
     oncardkeydown,
     onbackground,
   }: {
@@ -41,16 +45,18 @@ SPDX-License-Identifier: Apache-2.0
     // Setting the card out rather than studying it: the parts take the drag
     // and nothing answers.
     positioning?: boolean;
+    collapsed?: boolean;
+    selectedPart: CardPart | null;
     // Every place a finger landed, and whether any of them was on a drawing —
     // which is what stands in for SHOW ANSWER.
     oncardtap?: (taps: readonly CardTap[], onDiagram: boolean) => void;
+    onselectpart?: (part: CardPart | null) => void;
+    ongesture?: (active: boolean) => void;
     onpartmove?: (part: CardPart, offset: CardOffset) => void;
     onpartscale?: (part: CardPart, scale: number) => void;
     // A quarter turn of the whole card, which is what two fingers twisted far
     // enough over it mean.
     oncardturn?: (steps: 1 | -1) => void;
-    // The finger is off: what was dragged is where it is staying.
-    onpartsettled?: () => void;
     oncardkeydown?: (event: KeyboardEvent) => void;
     // The colour the deck paints its card, for whatever the app leaves empty
     // around it: only the card document knows it.
@@ -101,6 +107,34 @@ SPDX-License-Identifier: Apache-2.0
     fromY: number;
     offset: CardOffset;
   }> | null = null;
+  let targets: ReturnType<typeof alignmentTargets> | undefined;
+  let guideX = $state<number>();
+  let guideY = $state<number>();
+
+  function clearGuides() {
+    targets = undefined;
+    guideX = guideY = undefined;
+  }
+
+  function finishGesture() {
+    clearGuides();
+    ongesture?.(false);
+  }
+
+  function movePart(start: NonNullable<typeof drag | typeof touchDrag>, x: number, y: number) {
+    if (!cardDocument || (!targets && x === start.fromX && y === start.fromY)) return;
+    const root = cardDocument.documentElement;
+    targets ??= alignmentTargets(cardDocument, start.part);
+    const dx = snapAxis(targets.origin?.x, x - start.fromX, targets.x, targets.origin?.width ?? 0, root.clientWidth);
+    const dy = snapAxis(targets.origin?.y, y - start.fromY, targets.y, targets.origin?.height ?? 0, root.clientHeight);
+    guideX = dx.guide;
+    guideY = dy.guide;
+    onpartmove?.(start.part, clampCardOffsetPoint({
+      x: start.offset.x + dx.delta / root.clientWidth,
+      y: start.offset.y + dy.delta / root.clientHeight,
+    }));
+  }
+
   let lastMoveLog = 0;
   // How far the fingers must be twisted before the card turns with them. A
   // quarter of a right angle is more than a hand does by accident and less
@@ -141,7 +175,36 @@ SPDX-License-Identifier: Apache-2.0
     }
     written = Object.keys(variables);
     root.toggleAttribute("data-positioning", positioning);
+    if (!positioning) {
+      drag = pinch = touchDrag = null;
+      clearGuides();
+    }
   });
+
+  $effect(() => {
+    void loaded;
+    const root = cardDocument?.documentElement;
+    if (!root) return;
+    root.toggleAttribute("data-outlines", positioning && !collapsed);
+    for (const part of root.querySelectorAll<HTMLElement>("[data-card-part]")) {
+      part.toggleAttribute("data-selected", part.dataset.cardPart === selectedPart);
+    }
+  });
+
+  // Measure once on entry so the toolbar never follows a drag.
+  export function moreRoomAbove(rotation: number): boolean {
+    if (!cardDocument) return false;
+    const { clientWidth, clientHeight } = cardDocument.documentElement;
+    let above = Infinity, below = Infinity;
+    for (const part of cardDocument.querySelectorAll("[data-card-part]")) {
+      const { left, right, top, bottom, width, height } = part.getBoundingClientRect();
+      if (!width || !height) continue;
+      const vertical = rotation === 90 || rotation === -90;
+      above = Math.min(above, vertical ? left : top);
+      below = Math.min(below, vertical ? clientWidth - right : clientHeight - bottom);
+    }
+    return rotation === -90 || rotation === 180 ? below > above : above > below;
+  }
 
   type TouchedPoint = Readonly<{ element: Element; x: number; y: number }>;
 
@@ -200,13 +263,7 @@ SPDX-License-Identifier: Apache-2.0
           }, false);
           lastMoveLog = Date.now();
         }
-        onpartmove?.(
-          touchDrag.part,
-          clampCardOffsetPoint({
-            x: touchDrag.offset.x + (touch.clientX - touchDrag.fromX) / root.clientWidth,
-            y: touchDrag.offset.y + (touch.clientY - touchDrag.fromY) / root.clientHeight,
-          }),
-        );
+        movePart(touchDrag, touch.clientX, touch.clientY);
         return;
       }
       pinchTo(event);
@@ -238,12 +295,10 @@ SPDX-License-Identifier: Apache-2.0
           fromY: remaining.clientY,
           offset: offsets[part],
         };
-      } else {
-        onpartsettled?.();
-      }
+      } else finishGesture();
     } else if (touchDrag !== null && event.touches.length === 0) {
       touchDrag = null;
-      onpartsettled?.();
+      finishGesture();
     }
   }
 
@@ -256,6 +311,8 @@ SPDX-License-Identifier: Apache-2.0
     if (part === null) return;
     drag = null;
     touchDrag = null;
+    clearGuides();
+    ongesture?.(true);
     recordCardLayoutDebug("pinch-start", { part, span: Math.round(span(first, second)), scale: scales[part] });
     pinch = {
       part,
@@ -322,7 +379,6 @@ SPDX-License-Identifier: Apache-2.0
       part,
       clampCardScale(scales[part] * (wheel.deltaY < 0 ? 1.08 : 1 / 1.08)),
     );
-    onpartsettled?.();
   }
 
   // What a finger has come to that it was not on a moment ago. A place with
@@ -436,7 +492,10 @@ SPDX-License-Identifier: Apache-2.0
       offsetX: part ? offsets[part].x : null,
       offsetY: part ? offsets[part].y : null,
     });
+    onselectpart?.(part ?? null);
     if (part === undefined || part === null) return;
+    clearGuides();
+    ongesture?.(true);
     drag = {
       part,
       pointerId: point.pointerId,
@@ -475,7 +534,7 @@ SPDX-License-Identifier: Apache-2.0
       oncardtap?.(reached, false);
       return;
     }
-    if (point.pointerId !== drag.pointerId) return;
+    if (!positioning || point.pointerId !== drag.pointerId) return;
     const root = cardDocument?.documentElement;
     if (root === undefined) return;
     if (Date.now() - lastMoveLog > 150) {
@@ -489,13 +548,7 @@ SPDX-License-Identifier: Apache-2.0
       }, false);
       lastMoveLog = Date.now();
     }
-    onpartmove?.(
-      drag.part,
-      clampCardOffsetPoint({
-        x: drag.offset.x + (point.clientX - drag.fromX) / root.clientWidth,
-        y: drag.offset.y + (point.clientY - drag.fromY) / root.clientHeight,
-      }),
-    );
+    movePart(drag, point.clientX, point.clientY);
   }
 
   function handlePointerUp(event: Event): void {
@@ -510,7 +563,7 @@ SPDX-License-Identifier: Apache-2.0
     sliding.delete(point.pointerId);
     if (drag === null || point.pointerId !== drag.pointerId) return;
     drag = null;
-    onpartsettled?.();
+    finishGesture();
   }
 
   // The card is a document of its own, so its elements are built from that
@@ -563,7 +616,7 @@ SPDX-License-Identifier: Apache-2.0
       // On the card rather than on its drawings: a tap means the same thing
       // wherever it lands, and only what is under it decides what it plays.
       cardDocument?.addEventListener(name, listener, {
-        passive: name !== "pointerdown" && name !== "wheel",
+        passive: name !== "pointerdown" && name !== "wheel" && name !== "keydown",
       });
     }
     loaded += 1;
@@ -578,7 +631,23 @@ SPDX-License-Identifier: Apache-2.0
      own CSS applies untouched, isolated from the app chrome. -->
 <iframe title="card" srcdoc={frameDoc} onload={handleLoad}></iframe>
 
+{#if positioning && guideX !== undefined}
+  <div class="guide vertical" style:left={guideX + "px"}></div>
+{/if}
+{#if positioning && guideY !== undefined}
+  <div class="guide horizontal" style:top={guideY + "px"}></div>
+{/if}
+
 <style>
+  .guide {
+    position: absolute;
+    pointer-events: none;
+    background: #38bdf8;
+    box-shadow: 0 0 2px #082f49;
+  }
+  .vertical { inset-block: 0; width: 1px; }
+  .horizontal { inset-inline: 0; height: 1px; }
+
   iframe {
     display: block;
     width: 100%;

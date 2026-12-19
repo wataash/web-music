@@ -25,6 +25,7 @@ SPDX-License-Identifier: Apache-2.0
   import { type ProgressionSelection, isProgressionCard, progressionDisplayFields } from "../lib/progression-selection";
   import { withAnswerCircle } from "../lib/diatonic-circle";
   import { diatonicDirection, diatonicDisplayFields, type DiatonicSelections } from "../lib/diatonic-selection";
+  import { arrangementSamples } from "../lib/arrangement-samples";
   import { mediaUrls as mediaUrlsFor } from "../lib/db";
   import { cardLayoutDebugText, recordCardLayoutDebug } from "../lib/card-layout-debug";
   import { effectiveHiddenDeckNames } from "../lib/deck-hiding";
@@ -67,7 +68,6 @@ SPDX-License-Identifier: Apache-2.0
     saveCardScales,
     SCREEN_WIDTH,
     stepCardRotation,
-    stepCardScale,
     MIN_REFERENCE_KEYBOARD_KEYS,
     MAX_REFERENCE_KEYBOARD_KEYS,
     MIN_KEYBOARD_KEYS,
@@ -81,7 +81,6 @@ SPDX-License-Identifier: Apache-2.0
     type CardPart,
     type CardRotation,
     type CardScale,
-    type CardScaleKind,
     type CardScales,
     type DeckCardSettings,
   } from "@web-music/practice-ui/card-scale";
@@ -214,7 +213,10 @@ SPDX-License-Identifier: Apache-2.0
   // finger that is moving it.
   let positioning = $state(false);
   let layoutAnswerPreview = $state(true);
+  let cardFrame = $state<CardFrame>();
+  let showLayoutMore = $state(false);
   let showLayoutHelp = $state(false);
+  let collapsed = $state(false);
   let toolbarAtTop = $state<boolean | null>(null);
   let debugLogText = $state<string | null>(null);
   let debugLogCopied = $state(false);
@@ -242,28 +244,84 @@ SPDX-License-Identifier: Apache-2.0
   let cardBackground = $state("");
   let globalScales = $state<CardScales>(loadCardScales());
   let layouts = $state(loadCardLayouts());
+  type Edit = { layout: CardLayout; frets: number };
+  let draft = $state.raw<Edit | null>(null);
+  let past = $state.raw<Edit[]>([]);
+  let future = $state.raw<Edit[]>([]);
+  let gesture = $state.raw<Edit | null>(null);
+  let dragging = $state(false);
+  const fretCount = $derived(draft?.frets ?? noteSelections.fretboardFretCount);
   // Older deck preferences seed each layout independently; global zoom does not.
   const legacySettings = loadCardSettingsByDeck();
   const layoutKey = $derived(item ? cardLayoutKey(item) : "");
   const layoutFamily = $derived(item ? cardLayoutFamily(item) : deckName);
-  const layout = $derived(item ? layouts[layoutKey] ?? initialCardLayout(item, legacySettings) : null);
+  const layout = $derived(item ? draft?.layout ?? layouts[layoutKey] ?? initialCardLayout(item, legacySettings) : null);
   const settingsDefaults = $derived(defaultDeckCardSettings(layoutFamily));
   const deckSettings = $derived(item && layout ? cardLayoutSettings(item, layout) : defaultDeckCardSettings(layoutFamily));
   const cardScales = $derived<CardScales>({ ...DEFAULT_CARD_SCALES,
     minimalAppBar: globalScales.minimalAppBar,
-    ...(layout ? { board: layout.board, answer: layout.answer, pianoKeys: layout.pianoKeys } : {}),
+    ...(layout ? { board: layout.board, pianoKeys: layout.pianoKeys } : {}),
     keyboard: item && layout ? keyboardLayout(item, layout).scale : 1,
   });
-  function setLayout(next: CardLayout, save = true): void {
+  function saveLayout(next: CardLayout): void {
     if (!item) return;
     layouts = { ...layouts, [layoutKey]: next };
-    if (save) saveCardLayouts(layouts);
+    saveCardLayouts(layouts);
   }
+  function setLayout(next: CardLayout): void {
+    if (positioning) editLayout(next, fretCount);
+    else saveLayout(next);
+  }
+  function currentEdit(): Edit | null {
+    return layout ? { layout, frets: fretCount } : null;
+  }
+
+  function remember(before: Edit, after: Edit): void {
+    if (before.frets === after.frets && JSON.stringify(before.layout) === JSON.stringify(after.layout)) return;
+    past = [...past.slice(-99), before];
+    future = [];
+  }
+
+  function editLayout(next: CardLayout, frets: number): void {
+    const before = currentEdit();
+    draft = { layout: next, frets };
+    if (before && !gesture) remember(before, draft);
+  }
+
+  // A pinch, twist and subsequent single-finger drag form one gesture.
+  function beginGesture(fade = true): void {
+    if (!positioning || gesture) return;
+    gesture = currentEdit();
+    dragging = fade;
+  }
+
+  function startSlider(event: PointerEvent): void {
+    (event.currentTarget as HTMLInputElement).setPointerCapture(event.pointerId);
+    beginGesture(false);
+  }
+
+  function endGesture(): void {
+    if (gesture && draft) remember(gesture, draft);
+    gesture = null;
+    dragging = false;
+  }
+
+  function stepEdit(redo: boolean): void {
+    const current = currentEdit();
+    const target = (redo ? future : past).at(-1);
+    if (!current || !target || gesture) return;
+    past = redo ? [...past, current] : past.slice(0, -1);
+    future = redo ? future.slice(0, -1) : [...future, current];
+    draft = target;
+  }
+
   const rotation = $derived(deckSettings.rotation);
   const answerAnchor = $derived(deckSettings.answerAnchor);
   const answerPlace = $derived(answerAnchorParts(answerAnchor));
-  const layoutToolbarAtTop = $derived(toolbarAtTop ??
-    (answerPlace.edge === "bottom" || answerPlace.end === "bottom"));
+  let moreRoomAbove = $state(false);
+  const layoutToolbarAtTop = $derived(toolbarAtTop ?? (answerAnchor === "bottom"
+    ? moreRoomAbove
+    : answerPlace.edge === "bottom" || answerPlace.end === "bottom"));
   // Down a side the buttons stand on end. Beside a card on its side they face
   // the way it does, so the two are read the same way round; beside an upright
   // one there is no such card to follow, and they stand on the edge they are
@@ -277,26 +335,26 @@ SPDX-License-Identifier: Apache-2.0
   });
 
   function setScale(
-    kind: CardScaleKind,
+    kind: "keyboard" | "board",
     scale: CardScale,
-    save = true,
   ): void {
     if (!item || !layout) return;
-    if (kind === "keyboard") setLayout(withKeyboardLayout(item, layout, { scale }), save);
-    else setLayout({ ...layout, [kind]: scale }, save);
+    if (kind === "keyboard") setLayout(withKeyboardLayout(item, layout, { scale }));
+    else setLayout({ ...layout, [kind]: scale });
   }
 
   // Each card layout owns its sizes; keyboard zoom and position also follow key count.
   const partScales = $derived(cardPartScales(cardScales, deckSettings));
 
-  function setPartScale(part: CardPart, scale: number): void {
+  function selectPart(part: CardPart | null): void {
+    showLayoutHelp = false;
     arranged = part;
-    if (part === "keyboard" || part === "board") setScale(part, scale, false);
-    else setDeckSettings({ [part]: scale }, false);
   }
 
-  function settleCardParts(): void {
-    saveCardLayouts(layouts);
+  function setPartScale(part: CardPart, scale: number): void {
+    selectPart(part);
+    if (part === "keyboard" || part === "board") setScale(part, scale);
+    else setDeckSettings({ [part]: scale });
   }
 
   function setMinimalAppBar(value: boolean): void {
@@ -308,16 +366,9 @@ SPDX-License-Identifier: Apache-2.0
     if (layout) setLayout({ ...layout, pianoKeys: keys });
   }
 
-  // A part follows the finger: written down as it moves so the card keeps up,
-  // and only committed to storage once the finger is off. The rest of the card
-  // stays where it is — a reader lines up the question, then the keyboard,
-  // rather than watching the whole card slide about under them.
   function moveCardPart(part: CardPart, offset: CardOffset): void {
     arranged = part;
-    setDeckSettings(
-      { offsets: { ...deckSettings.offsets, [part]: offset } },
-      false,
-    );
+    setDeckSettings({ offsets: { ...deckSettings.offsets, [part]: offset } });
   }
 
   // Everything this mode sets, back to how the deck draws it: where the parts
@@ -365,6 +416,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function turnCard(steps: 1 | -1): void {
+    showLayoutHelp = false;
     setDeckSettings({ rotation: stepCardRotation(rotation, steps) });
   }
 
@@ -374,6 +426,7 @@ SPDX-License-Identifier: Apache-2.0
     if (!positioning) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
+    beginGesture();
     dragAnswerTo(event);
   }
 
@@ -383,6 +436,7 @@ SPDX-License-Identifier: Apache-2.0
       return;
     }
     const box = screenElement.getBoundingClientRect();
+    toolbarAtTop = null;
     arranged = "answer";
     setDeckSettings(
       {
@@ -391,7 +445,6 @@ SPDX-License-Identifier: Apache-2.0
           { width: box.width, height: box.height },
         ),
       },
-      false,
     );
   }
 
@@ -431,12 +484,11 @@ SPDX-License-Identifier: Apache-2.0
 
   function setDeckSettings(
     changes: Partial<DeckCardSettings>,
-    save = true,
   ): void {
     if (!item || !layout) return;
     let next = { ...layout, settings: { ...layout.settings, ...changes } };
     if (changes.offsets) next = withKeyboardLayout(item, next, { offset: changes.offsets.keyboard });
-    setLayout(next, save);
+    setLayout(next);
   }
   let resetOpen = $state(false);
   let resetPreviewCounts = $state<ResetPreview>(EMPTY_RESET_PREVIEW);
@@ -522,44 +574,15 @@ SPDX-License-Identifier: Apache-2.0
     previewFretWindow ?? noteSelections.fretWindow,
   );
 
+  const staffOrIntervalCard = $derived(item !== null && (
+    isStaffReadingCard(item.note) ||
+    isGuitarIntervalCard(item.note) || isIntervalCard(item.note)
+  ));
   const revealAnswerOnDiagramTap = $derived(
-    item !== null &&
-      (isCircleNoteToCellCard(item.note) ||
-        isCircleIntervalCard(item.note) ||
-        isFretboardNoteToPositionsCard(item.note) ||
-        isGuitarIntervalCard(item.note) ||
-        isIntervalCard(item.note) ||
-        isStaffReadingCard(item.note)),
+    item !== null && (staffOrIntervalCard || isCircleNoteToCellCard(item.note) ||
+      isCircleIntervalCard(item.note) || isFretboardNoteToPositionsCard(item.note)),
   );
-
-  // Every deck can be pushed down the screen, whatever it draws, so that row
-  // comes first and is in the same place in every deck — under the turn, which
-  // is the other row every deck has. What the card draws follows: the staff
-  // decks draw a staff and a keyboard; the interval decks draw a keyboard
-  // beside the answer, so there is no staff to size; the fretboard deck can
-  // also show an optional keyboard.
-  // Key counts are set beside the live card in Arrange card. The answer's
-  // name, written over the drawing, is still stepped from the sheet.
-  const cardSizes = $derived.by(() => {
-    if (item === null) return [];
-    const staff = isStaffReadingCard(item.note);
-    if (!staff && !isGuitarIntervalCard(item.note) && !isIntervalCard(item.note)) {
-      return [];
-    }
-    return [
-      // Not a part of its own: the answer's name is written over the drawing,
-      // on whichever key or fret it belongs to, and a question side has none
-      // at all to take hold of. It is stepped here rather than pinched there.
-      {
-        label: "Answer size",
-        value: formatCardScale(cardScales.answer),
-        modified: cardScales.answer !== 1,
-        onreset: () => setScale("answer", 1),
-        onstep: (steps: 1 | -1) =>
-          setScale("answer", stepCardScale(cardScales.answer, steps)),
-      },
-    ];
-  });
+  const canPreviewAnswer = $derived(harmonyCard || staffOrIntervalCard);
 
   // What an interval keyboard marks before the card is turned over. The
   // question names the root, so it is marked; the answer is not, unless the
@@ -627,26 +650,47 @@ SPDX-License-Identifier: Apache-2.0
     ];
   });
 
+  let examples = $state.raw<Awaited<ReturnType<typeof arrangementSamples>> | null>(null);
+  let sampleIndex = $state(0);
+  // A background package refresh can replace the queue object for the same card.
+  const sampleCardId = $derived(positioning ? item?.card.id : undefined);
+  const sampleCount = $derived(1 + (examples?.samples.length ?? 0));
+  const editingPart = $derived(arranged !== null && arranged !== "answer");
+  $effect(() => {
+    examples = null;
+    sampleIndex = 0;
+    if (sampleCardId === undefined) return;
+    const source = untrack(() => item);
+    if (!source) return;
+    let active = true;
+    arrangementSamples(source, { ...noteSelections, fretboardFretCount: fretCount })
+      .then(result => { if (active) examples = result; })
+      .catch(error => console.warn("Cannot preview arrangement samples", error));
+    return () => { active = false; };
+  });
+
   const doc = $derived.by(() => {
     if (!item) return "";
+    const sample = positioning && sampleIndex ? examples?.samples[sampleIndex - 1] : undefined;
+    const note = sample ?? item.note;
     const fields: Record<string, string> = {};
     item.model.fieldNames.forEach((name, i) => {
-      fields[name] = item!.note.fields[i] ?? "";
+      fields[name] = note.fields[i] ?? "";
     });
-    Object.assign(fields, chordToneDisplayFields(item.note, diatonicNotationPreference.chords), diatonicDisplayFields(item.note, diatonicNotationPreference.value, diatonicNotationPreference.chords), progressionDisplayFields(item.note, diatonicNotationPreference.value, diatonicNotationPreference.chords));
-    const direction = diatonicDirection(item.note);
+    Object.assign(fields, chordToneDisplayFields(note, diatonicNotationPreference.chords), diatonicDisplayFields(note, diatonicNotationPreference.value, diatonicNotationPreference.chords), progressionDisplayFields(note, diatonicNotationPreference.value, diatonicNotationPreference.chords));
+    const direction = diatonicDirection(note);
     const showCircle = direction ? noteSelections.diatonic[direction].showCircle
-      : isProgressionCard(item.note) && noteSelections.progressions.showCircle;
+      : isProgressionCard(note) && noteSelections.progressions.showCircle;
     const front = renderTemplate(item.template.qfmt, fields);
-    const html =
-      (positioning && harmonyCard ? !layoutAnswerPreview : phase === "question")
+    const question = positioning ? !layoutAnswerPreview : phase === "question";
+    const html = question
         ? front
         : renderTemplate(item.template.afmt, {
             ...fields,
             FrontSide: front,
           });
     return buildCardDocument({
-      html: resolveMediaReferences(withAnswerCircle(html, item.note, showCircle), mediaUrls),
+      html: resolveMediaReferences(withAnswerCircle(html, note, showCircle), sample && examples ? examples.urls : mediaUrls),
       css: item.model.css + CARD_FONT_CSS,
       nightMode,
       keyboardKeys: deckSettings.keyboardKeys,
@@ -656,12 +700,12 @@ SPDX-License-Identifier: Apache-2.0
       showCircleNotes: deckSettings.showCircleNotes,
       // Only the question is the reader's to strip down or fill in; the answer
       // marks what it always marks.
-      intervalRoot: phase === "question" ? deckSettings.frontRoot : true,
+      intervalRoot: !question || deckSettings.frontRoot,
       intervalAnswerNote:
-        phase === "question" &&
+        question &&
         deckSettings.frontAnswer &&
-        isIntervalCard(item.note)
-          ? intervalAnswerNote(item.note)
+        isIntervalCard(note)
+          ? intervalAnswerNote(note)
           : undefined,
       variables: {
         "--progression-relative-display": noteSelections.progressions.relativeMajor ? "block" : "none",
@@ -669,11 +713,11 @@ SPDX-License-Identifier: Apache-2.0
         ...fretWindowVariables(drawnFretWindow),
         // Keep an already visible card drawable until the queue selects an
         // in-range card after Apply.
-        "--fretboard-fret-count": String(isFretboardCard(item.note) &&
-          !isFretboardNoteToPositionsCard(item.note)
-            ? Math.max(noteSelections.fretboardFretCount, Number(item.note.fields[3]) || 0)
-            : noteSelections.fretboardFretCount),
-        ...staffCardVariables(item.note, staffSelectionForNote(item.note, noteSelections.staff, noteSelections.movableDoStaff), staffClefs),
+        "--fretboard-fret-count": String(isFretboardCard(note) &&
+          !isFretboardNoteToPositionsCard(note)
+            ? Math.max(fretCount, Number(note.fields[3]) || 0)
+            : fretCount),
+        ...staffCardVariables(note, staffSelectionForNote(note, noteSelections.staff, noteSelections.movableDoStaff), staffClefs),
       },
     });
   });
@@ -875,15 +919,18 @@ SPDX-License-Identifier: Apache-2.0
     logCardLayout("open");
     openOverDeckActions(historyStateForCardLayout);
     arranged = null;
-    layoutAnswerPreview = true;
-    try {
-      const key = "music-flashcards:layout-help-seen";
-      showLayoutHelp = localStorage.getItem(key) !== "true";
-      localStorage.setItem(key, "true");
-    } catch {
-      showLayoutHelp = true;
-    }
+    layoutAnswerPreview = canPreviewAnswer || phase === "answer";
+    moreRoomAbove = cardFrame?.moreRoomAbove(rotation) ?? false;
     positioning = true;
+  }
+
+  function applyCardLayout(): void {
+    endGesture();
+    if (draft && past.length) saveLayout(draft.layout);
+    if (fretCount !== noteSelections.fretboardFretCount) {
+      onfretboardfretcountchange(fretCount);
+    }
+    closeCardLayout();
   }
 
   function closeCardLayout(): void {
@@ -891,7 +938,7 @@ SPDX-License-Identifier: Apache-2.0
     if (cardLayoutFromHistoryState(history.state) === deckName) {
       history.back();
     } else {
-      positioning = false;
+      applyCardLayoutHistory(history.state);
     }
   }
 
@@ -929,6 +976,15 @@ SPDX-License-Identifier: Apache-2.0
 
   function applyCardLayoutHistory(state: unknown): void {
     positioning = cardLayoutFromHistoryState(state) === deckName;
+    if (!positioning) {
+      collapsed = false;
+      showLayoutHelp = showLayoutMore = false;
+      toolbarAtTop = null;
+      draft = gesture = null;
+      past = future = [];
+      dragging = false;
+      arranged = null;
+    }
   }
 
   function applyExtraOptionsHistory(state: unknown): void {
@@ -991,6 +1047,10 @@ SPDX-License-Identifier: Apache-2.0
     if (event.repeat || appearanceOpen) return;
     if (positioning) {
       if (event.key === "Escape") closeCardLayout();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        stepEdit(event.shiftKey);
+      }
       return;
     }
     if (settingsOpen) {
@@ -1083,18 +1143,22 @@ SPDX-License-Identifier: Apache-2.0
              following it off the bottom. -->
         <div class="card-turn" style:background={cardBackground}>
           <CardFrame
+            bind:this={cardFrame}
             {doc}
             {positioning}
+            {collapsed}
+            selectedPart={arranged === "answer" ? null : arranged}
             offsets={deckSettings.offsets}
             scales={partScales}
             variables={cardLiveVariables(cardScales, deckSettings)}
             onbackground={(color) => (cardBackground = color)}
             oncardkeydown={handleKey}
             oncardtap={handleCardTap}
+            ongesture={(active) => active ? beginGesture() : endGesture()}
+            onselectpart={selectPart}
             onpartmove={moveCardPart}
             onpartscale={setPartScale}
             oncardturn={turnCard}
-            onpartsettled={settleCardParts}
           />
         </div>
       </div>
@@ -1111,14 +1175,26 @@ SPDX-License-Identifier: Apache-2.0
            them is a bar that cannot be dragged out from under. -->
       <div
         class="laying-out"
+        class:dragging
+        class:collapsed
         class:high={layoutToolbarAtTop}
         role="group"
         aria-label="Arrange card"
       >
         <div class="layout-heading">
+          <button
+            class="fold"
+            aria-label={collapsed ? "Expand toolbar" : "Collapse toolbar"}
+            aria-expanded={!collapsed}
+            onclick={() => (collapsed = !collapsed)}
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d={collapsed === layoutToolbarAtTop ? "M4 7l6 6 6-6" : "M4 13l6-6 6 6"} stroke="currentColor" stroke-width="2" />
+            </svg>
+          </button>
           <details class="layout-help" bind:open={showLayoutHelp}>
             <summary>Help</summary>
-            <p>Drag to move, pinch to size, twist to turn. Use Move up / Move down if the toolbar covers a diagram.</p>
+            <p>Tap a part to edit it. Drag to move, pinch to size, twist to turn. Use the arrows to preview other cards.</p>
             <button class="debug-copy" onclick={() => void copyCardLayoutDebug()}>
               {debugLogCopied ? "Copied debug log" : "Copy debug log"}
             </button>
@@ -1126,15 +1202,22 @@ SPDX-License-Identifier: Apache-2.0
               <textarea aria-label="Layout debug log" readonly value={debugLogText}></textarea>
             {/if}
           </details>
-          <button
-            aria-label={layoutToolbarAtTop ? "Move toolbar to bottom" : "Move toolbar to top"}
-            onclick={() => (toolbarAtTop = !layoutToolbarAtTop)}
-          >{layoutToolbarAtTop ? "Move down ↓" : "Move up ↑"}</button>
-          {#if harmonyCard}
-            <button onclick={resetCardParts}>Reset</button>
-            <button class="done" onclick={closeCardLayout}>DONE</button>
+          {#if past.length || future.length}
+            <button class="history" disabled={!past.length} onclick={() => stepEdit(false)}>Undo</button>
+            <button class="history" disabled={!future.length} onclick={() => stepEdit(true)}>Redo</button>
+          {:else if !collapsed && !showLayoutHelp}
+            <span class="layout-tip">Drag · Pinch to resize</span>
+          {/if}
+          {#if collapsed}
+            <button class="done" onclick={applyCardLayout}>DONE</button>
+          {:else}
+            <button aria-expanded={showLayoutMore} onclick={() => (showLayoutMore = !showLayoutMore)}>More</button>
           {/if}
         </div>
+        {#if !collapsed}
+        {#if editingPart}
+          <button class="return-card" onclick={() => (arranged = null)}>‹ Card</button>
+        {/if}
         {#if arranged !== null && item && layout}
           <div class="arrange-part">
             <SettingChange modified={!layoutPartIsDefault(item, layout, arranged)} settingName={arranged === "answer" ? "Answer buttons" : CARD_PART_LABELS[arranged]} onreset={() => { if (item && layout && arranged) setLayout(resetLayoutPart(item, layout, arranged)); }}>
@@ -1146,28 +1229,47 @@ SPDX-License-Identifier: Apache-2.0
         {/if}
         {#if arranged === "keyboard" || arranged === "board"}
           <!-- Not a multiple of anything, so a pinch cannot reach it. -->
-          <button onclick={() => setScale(arranged as CardScaleKind, SCREEN_WIDTH)}>
+          <button onclick={() => setScale(arranged as "keyboard" | "board", SCREEN_WIDTH)}>
             Screen width
           </button>
         {/if}
-        <div class="arrange-control">
-          <SettingChange modified={rotation !== 0} settingName="Rotation" onreset={() => setDeckSettings({rotation: 0})}>
-            {#snippet heading()}
-              <div class="rotation-controls">
-                <button aria-label="Rotate anticlockwise" title={ROTATION_LABELS[rotation]} onclick={() => turnCard(-1)}><span aria-hidden="true">⟲</span></button>
-                <button aria-label="Rotate clockwise" title={ROTATION_LABELS[rotation]} onclick={() => turnCard(1)}><span aria-hidden="true">⟳</span></button>
-              </div>
-            {/snippet}
-          </SettingChange>
-        </div>
-        {#if item !== null && isFretboardCard(item.note)}
+        {#if showLayoutMore}
           <div class="arrange-control">
-            <SettingChange modified={noteSelections.fretboardFretCount !== DEFAULT_FRETBOARD_FRET_COUNT} settingName="Fretboard frets" onreset={() => onfretboardfretcountchange(DEFAULT_FRETBOARD_FRET_COUNT)}>
+            <SettingChange modified={rotation !== 0} settingName="Rotation" onreset={() => setDeckSettings({rotation: 0})}>
+              {#snippet heading()}
+                <div class="step-controls">
+                  <button aria-label="Rotate anticlockwise" title={ROTATION_LABELS[rotation]} onclick={() => turnCard(-1)}><span aria-hidden="true">⟲</span></button>
+                  <button aria-label="Rotate clockwise" title={ROTATION_LABELS[rotation]} onclick={() => turnCard(1)}><span aria-hidden="true">⟳</span></button>
+                </div>
+              {/snippet}
+            </SettingChange>
+          </div>
+          <button onclick={resetCardParts}>Reset</button>
+        {/if}
+        {#if !editingPart}
+          {#if item && isFretboardCard(item.note)}
+            <button onclick={() => selectPart("board")}>Fretboard</button>
+          {/if}
+          {#if item && (isPianoKeyboardCard(item.note) || isIntervalCard(item.note) || deckSettings.showKeyboard)}
+            <button onclick={() => selectPart("keyboard")}>Keyboard</button>
+          {/if}
+          <div class="sample-row">
+            {#if sampleCount > 1}
+              <button aria-label="Previous sample" onclick={() => (sampleIndex = (sampleIndex + sampleCount - 1) % sampleCount)}>‹</button>
+              <span aria-live="polite">Sample {sampleIndex + 1}/{sampleCount}</span>
+              <button aria-label="Next sample" onclick={() => (sampleIndex = (sampleIndex + 1) % sampleCount)}>›</button>
+            {/if}
+            <label class="board-height"><input type="checkbox" bind:checked={layoutAnswerPreview} />Preview answer</label>
+          </div>
+        {/if}
+        {#if arranged === "board" && item && isFretboardCard(item.note)}
+          <div class="arrange-control">
+            <SettingChange modified={fretCount !== DEFAULT_FRETBOARD_FRET_COUNT} settingName="Fretboard frets" onreset={() => { if (layout) editLayout(layout, DEFAULT_FRETBOARD_FRET_COUNT); }}>
               {#snippet heading()}
           <label class="board-height">Frets
-            <select aria-label="Fretboard frets" value={noteSelections.fretboardFretCount} onchange={(event) => {
+            <select aria-label="Fretboard frets" value={fretCount} onchange={(event) => {
               arranged = "board";
-              onfretboardfretcountchange(Number(event.currentTarget.value));
+              if (layout) editLayout(layout, Number(event.currentTarget.value));
             }}>
               {#each Array.from({ length: 13 }, (_, index) => index + 12) as count}
                 <option value={count}>{count}</option>
@@ -1181,13 +1283,13 @@ SPDX-License-Identifier: Apache-2.0
             <SettingChange modified={deckSettings.boardHeight !== settingsDefaults.boardHeight} settingName="Fretboard height" onreset={() => setDeckSettings({boardHeight: settingsDefaults.boardHeight})}>
               {#snippet heading()}
           <label class="board-height">Height
-            <input aria-label="Fretboard height" type="range" min="0.5" max="2" step="0.05" value={deckSettings.boardHeight} oninput={(event) => setDeckSettings({ boardHeight: Number(event.currentTarget.value) })} />
+            <input aria-label="Fretboard height" type="range" onpointerdown={startSlider} onlostpointercapture={endGesture} min="0.5" max="2" step="0.05" value={deckSettings.boardHeight} oninput={(event) => setDeckSettings({ boardHeight: Number(event.currentTarget.value) })} />
           </label>
               {/snippet}
             </SettingChange>
           </div>
         {/if}
-        {#if item !== null && isPianoKeyboardCard(item.note)}
+        {#if arranged === "keyboard" && item && isPianoKeyboardCard(item.note)}
           <div class="arrange-control">
             <SettingChange modified={cardScales.pianoKeys !== DEFAULT_CARD_SCALES.pianoKeys} settingName="Piano keys" onreset={() => setPianoKeys(DEFAULT_CARD_SCALES.pianoKeys)}>
               {#snippet heading()}
@@ -1201,7 +1303,7 @@ SPDX-License-Identifier: Apache-2.0
               {/snippet}
             </SettingChange>
           </div>
-        {:else if item !== null && isIntervalCard(item.note)}
+        {:else if arranged === "keyboard" && item && isIntervalCard(item.note)}
           <div class="arrange-control">
             <SettingChange modified={deckSettings.keyboardKeys !== settingsDefaults.keyboardKeys} settingName="Keyboard keys" onreset={() => setDeckSettings({keyboardKeys: settingsDefaults.keyboardKeys})}>
               {#snippet heading()}
@@ -1215,24 +1317,26 @@ SPDX-License-Identifier: Apache-2.0
               {/snippet}
             </SettingChange>
           </div>
-        {:else if deckSettings.showKeyboard}
+        {:else if arranged === "keyboard" && deckSettings.showKeyboard}
           <div class="arrange-control">
             <SettingChange modified={deckSettings.referenceKeyboardKeys !== settingsDefaults.referenceKeyboardKeys} settingName="Keyboard range" onreset={() => setDeckSettings({referenceKeyboardKeys: settingsDefaults.referenceKeyboardKeys})}>
               {#snippet heading()}
           <label class="board-height">Keyboard range
-            <input aria-label="Reference keyboard keys" type="range" min={MIN_REFERENCE_KEYBOARD_KEYS} max={MAX_REFERENCE_KEYBOARD_KEYS} step="2" value={deckSettings.referenceKeyboardKeys} oninput={(event) => setDeckSettings({ referenceKeyboardKeys: Number(event.currentTarget.value) })} />
+            <input aria-label="Reference keyboard keys" type="range" onpointerdown={startSlider} onlostpointercapture={endGesture} min={MIN_REFERENCE_KEYBOARD_KEYS} max={MAX_REFERENCE_KEYBOARD_KEYS} step="2" value={deckSettings.referenceKeyboardKeys} oninput={(event) => setDeckSettings({ referenceKeyboardKeys: Number(event.currentTarget.value) })} />
             <output>{deckSettings.referenceKeyboardKeys} keys</output>
           </label>
               {/snippet}
             </SettingChange>
           </div>
         {/if}
-        {#if harmonyCard}
-          <label class="board-height"><input type="checkbox" bind:checked={layoutAnswerPreview} />Preview answer</label>
-        {/if}
-        {#if !harmonyCard}
-          <button onclick={resetCardParts}>Reset</button>
-          <button class="done" onclick={closeCardLayout}>DONE</button>
+        <div class="layout-actions">
+          <button
+            aria-label={layoutToolbarAtTop ? "Move toolbar to bottom" : "Move toolbar to top"}
+            onclick={() => (toolbarAtTop = !layoutToolbarAtTop)}
+          ><span class="move-label">Move</span>{layoutToolbarAtTop ? "↓" : "↑"}</button>
+          <button class="cancel" onclick={closeCardLayout}>Cancel</button>
+          <button class="done" onclick={applyCardLayout}>DONE</button>
+        </div>
         {/if}
       </div>
     {/if}
@@ -1242,9 +1346,11 @@ SPDX-License-Identifier: Apache-2.0
     <footer
       class="bottom"
       class:arranging={positioning}
+      class:outlined={positioning && !collapsed}
+      class:selected={arranged === "answer"}
       onpointerdown={startAnswerDrag}
       onpointermove={dragAnswerTo}
-      onpointerup={settleCardParts}
+      onlostpointercapture={endGesture}
       class:anchored={answerAnchor !== "bottom"}
       class:left={answerPlace.edge === "left" || answerPlace.end === "left"}
       class:right={answerPlace.edge === "right" || answerPlace.end === "right"}
@@ -1338,7 +1444,6 @@ SPDX-License-Identifier: Apache-2.0
       ? undefined
       : openNoteSettings}
     onappearance={hasAppearanceSettings(deckName) ? openAppearance : undefined}
-    sizes={cardSizes}
     arrange={{ onopen: openCardLayout }}
     switches={cardSwitches}
     onreset={() => void openResetDialog()}
@@ -1401,8 +1506,8 @@ SPDX-License-Identifier: Apache-2.0
   .menu-setting :global(.action) { padding-inline: 8px 0; }
   .arrange-part { flex: 1 1 160px; min-width: 0; }
   .arrange-control { max-width: 100%; }
-  .rotation-controls { display: flex; align-items: center; gap: 8px; }
-  .rotation-controls button { margin-left: 0; padding: 0; width: 40px; }
+  .step-controls { display: flex; align-items: center; gap: 8px; }
+  .step-controls button { margin-left: 0; padding: 0; width: 40px; }
   .laying-out :global(.reset-setting) { pointer-events: auto; }
   .board-height input[type="range"] { width: min(130px, 32vw); }
 
@@ -1640,6 +1745,10 @@ SPDX-License-Identifier: Apache-2.0
      as the undo notice is: the card keeps the size it is studied at, so a part
      is put where it will be, and nothing else takes a tap meant for a part. */
   .laying-out {
+    container-type: inline-size;
+    box-sizing: border-box;
+    max-height: calc(100% - 16px);
+    overflow: auto;
     position: absolute;
     right: 8px;
     bottom: 8px;
@@ -1659,6 +1768,30 @@ SPDX-License-Identifier: Apache-2.0
     font-size: var(--ui-font-size-secondary);
   }
 
+  .laying-out.dragging {
+    opacity: 0;
+  }
+
+  .laying-out.dragging :global(*) { pointer-events: none; }
+
+  .laying-out button.fold {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    padding: 0;
+    margin: 0;
+  }
+  .collapsed .layout-help { display: none; }
+  .collapsed .layout-heading button.done { margin-left: auto; }
+  .move-label { margin-right: 4px; }
+  @container (width < 320px) {
+    .move-label { display: none; }
+  }
+
+  .laying-out button.history { padding: 0 9px; }
+  .laying-out button:disabled { opacity: 0.45; }
+  .layout-help[open] { order: -1; flex-basis: 100%; }
+
   .laying-out.high {
     top: 8px;
     bottom: auto;
@@ -1671,14 +1804,21 @@ SPDX-License-Identifier: Apache-2.0
 
   .layout-heading {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
     flex: 1 0 100%;
   }
 
-  .layout-help {
+  .layout-tip {
     flex: 1;
-    min-width: 0;
+    min-width: 100px;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .layout-help {
+    margin-right: auto;
   }
 
   .layout-help :is(summary, textarea) {
@@ -1686,6 +1826,8 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .layout-help summary {
+    list-style: none;
+    color: var(--count-new);
     width: fit-content;
     cursor: pointer;
     min-height: 32px;
@@ -1743,6 +1885,26 @@ SPDX-License-Identifier: Apache-2.0
   .laying-out button ~ button {
     margin-left: 0;
   }
+
+  .sample-row {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sample-row button { margin: 0; width: 40px; padding: 0; font-size: 24px; }
+  .sample-row label { margin-left: auto; }
+  .laying-out button.return-card { margin: 0; }
+
+  .layout-actions {
+    flex: 1 0 100%;
+    display: flex;
+    gap: 8px;
+  }
+
+  .layout-actions button:first-child { margin: 0 auto 0 0; }
+  .layout-actions button.cancel { background: transparent; }
 
   .laying-out button.done {
     background: var(--count-new);
@@ -1939,9 +2101,13 @@ SPDX-License-Identifier: Apache-2.0
      press of an answer. Anchored to an edge it hands its taps to its buttons;
      while it is being arranged it keeps them, or there would be nothing left
      to take hold of. */
-  .bottom.arranging {
-    outline: 2px dashed rgb(252 211 77 / 0.85);
+  .bottom.outlined {
+    outline: 1px dashed rgb(148 163 184 / 0.65);
     outline-offset: -2px;
+  }
+  .bottom.outlined.selected { outline: 2px solid #42a5f5; }
+
+  .bottom.arranging {
     touch-action: none;
     pointer-events: auto;
   }

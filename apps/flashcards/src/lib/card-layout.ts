@@ -15,7 +15,6 @@ type KeyboardLayout = Readonly<{ scale: CardScale; offset: CardOffset }>;
 export type CardLayout = Readonly<{
   settings: DeckCardSettings;
   board: CardScale;
-  answer: number;
   pianoKeys: number;
   keyboards: Readonly<Record<string, KeyboardLayout>>;
 }>;
@@ -34,7 +33,7 @@ export function cardLayoutFamily(card: LayoutCard): string {
   return card.deckName.split("::")[0];
 }
 export function defaultCardLayout(family: string): CardLayout {
-  return { settings: defaultDeckCardSettings(family), board: 1, answer: 1, pianoKeys: 88, keyboards: {} };
+  return { settings: defaultDeckCardSettings(family), board: 1, pianoKeys: 88, keyboards: {} };
 }
 export function keyboardLayoutKey(card: LayoutCard, layout: CardLayout): string {
   if (isPianoKeyboardCard(card.note)) return `piano:${layout.pianoKeys}`;
@@ -74,7 +73,7 @@ export function loadCardLayouts(storage: StorageLike = localStorage): CardLayout
             offset: clampCardOffsetPoint(keyboard.offset ?? NO_CARD_OFFSET) };
         }
       }
-      return [[key, { settings, board: parseScale(raw.board), answer: clampCardScale(typeof raw.answer === "number" ? raw.answer : 1),
+      return [[key, { settings, board: parseScale(raw.board),
         pianoKeys: clampPianoKeys(raw.pianoKeys), keyboards }]];
     }));
   } catch { return {}; }

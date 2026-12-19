@@ -38,19 +38,19 @@ describe("card arrangement scopes", () => {
     expect(keyboardLayout(a, reset).scale).toBe(1);
   });
 
-  it("keeps piano key counts, diagrams, labels and reset local to a layout", () => {
+  it("keeps piano key counts, diagrams and resets local and ignores legacy answer size", () => {
     const a = card(), b = card("Music Staff", "staff-to-note", true);
-    const first = { ...defaultCardLayout(a.note.pkg), board: 1.7, answer: 1.4, pianoKeys: 49 };
+    const first = { ...defaultCardLayout(a.note.pkg), board: 1.7, pianoKeys: 49 };
     const second = defaultCardLayout(b.note.pkg);
     const data = new Map<string, string>();
     const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
-    saveCardLayouts({ [cardLayoutKey(a)]: first, [cardLayoutKey(b)]: second }, storage);
+    const legacy = { ...first, answer: 1.4 };
+    saveCardLayouts({ [cardLayoutKey(a)]: legacy, [cardLayoutKey(b)]: second }, storage);
     const saved = loadCardLayouts(storage);
     expect(saved[cardLayoutKey(a)]).toEqual(first);
     expect(saved[cardLayoutKey(b)].pianoKeys).toBe(88);
     const reset = resetCardLayout(saved[cardLayoutKey(a)], a.note.pkg);
     expect(reset.board).toBe(1);
-    expect(reset.answer).toBe(1);
     expect(saved[cardLayoutKey(b)]).toEqual(second);
   });
 

@@ -16,6 +16,7 @@ test("changes the piano key count beside the live card in Arrange card", async (
   await expect(page.locator(".count.new")).not.toHaveText("0");
   await page.getByRole("button", { name: "Deck actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Arrange card", exact: true }).click();
+  await page.getByRole("button", { name: "Keyboard", exact: true }).click();
   const count = page.getByRole("combobox", { name: "Piano keys", exact: true });
   await expect(count).toHaveValue("88");
   const keyboard = page.frameLocator('iframe[title="card"]').locator("svg.keyboard");
@@ -27,7 +28,7 @@ test("changes the piano key count beside the live card in Arrange card", async (
   expect(await page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem("music-flashcards:card-layouts")!))[0] as { pianoKeys: number }).pianoKeys)).toBe(49);
 });
 
-test("keeps details available and shows layout instructions only on first use", async ({ page }) => {
+test("starts with a short arrangement hint and keeps full help available", async ({ page }) => {
   await page.goto("/");
   const deck = page.locator('[data-deck="Music Staff::Staff → Note::Treble Clef"]');
   await expect(deck).toBeVisible({ timeout: 30_000 });
@@ -52,7 +53,8 @@ test("keeps details available and shows layout instructions only on first use", 
   await openLayout();
   const toolbar = page.getByRole("group", { name: "Arrange card", exact: true });
   const help = toolbar.locator("details");
-  await expect(help).toHaveAttribute("open");
+  await expect(help).not.toHaveAttribute("open");
+  await expect(toolbar.getByText("Drag · Pinch to resize")).toBeVisible();
   await toolbar.getByRole("button", { name: "DONE", exact: true }).click();
   await expect(toolbar).toBeHidden();
   await openLayout();
@@ -71,6 +73,7 @@ test("arranges fretboard height independently and remembers it", async ({ page, 
   await page.getByRole("menuitem", { name: "Arrange card" }).click();
   const board = page.frameLocator('iframe[title="card"]').locator('svg.fretboard');
   const box = (await board.boundingBox())!;
+  await page.getByRole("button", { name: "Fretboard", exact: true }).click();
   const height = page.getByRole("slider", { name: "Fretboard height" });
   await expect(height).toBeVisible();
   await height.fill("1.5");
@@ -100,6 +103,7 @@ test.describe("touch fretboard arrangement", () => {
     await expect(page.locator(".count.new")).not.toHaveText("0");
     await page.getByRole("button", { name: "Deck actions", exact: true }).tap();
     await page.getByRole("menuitem", { name: "Arrange card" }).tap();
+    await page.getByRole("button", { name: "Fretboard", exact: true }).tap();
     const slider = page.getByRole("slider", { name: "Fretboard height" });
     const box = (await slider.boundingBox())!;
     const y = box.y + box.height / 2;
@@ -112,7 +116,12 @@ test.describe("touch fretboard arrangement", () => {
       await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fromX + (toX - fromX) * step / 8, y }] });
     }
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    expect(Number(await slider.inputValue())).toBeGreaterThan(1.3);
+    const adjusted = await slider.inputValue();
+    expect(Number(adjusted)).toBeGreaterThan(1.3);
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(slider).toHaveValue("1");
+    await page.getByRole("button", { name: "Redo", exact: true }).tap();
+    await expect(slider).toHaveValue(adjusted);
     const frets = page.getByRole("combobox", { name: "Fretboard frets" });
     const board = page.frameLocator('iframe[title="card"]').locator('svg.fretboard');
     const full = (await board.boundingBox())!;
@@ -129,6 +138,7 @@ test.describe("touch fretboard arrangement", () => {
     await frets.selectOption("12");
     await expect(board.locator('.fretboard__fret-label')).toHaveCount(13);
     await shot("touch-height-slider");
+    expect(await page.evaluate(() => localStorage.getItem("music-flashcards:guitar-fretboard-fret-count"))).toBeNull();
     await page.getByRole("button", { name: "DONE", exact: true }).tap();
     const settings = await page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem("music-flashcards:card-layouts")!))[0] as { settings: { boardHeight: number; rotation: number; offsets: Record<string, { x: number; y: number }> } }).settings);
     expect(settings.boardHeight).toBeGreaterThan(1.3);
@@ -136,18 +146,22 @@ test.describe("touch fretboard arrangement", () => {
     expect(settings.offsets.board).toEqual({ x: 0, y: 0 });
     expect(settings.offsets.text).toEqual({ x: 0, y: 0 });
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("music-flashcards:guitar-fretboard-fret-count")!))).toBe(12);
+    await page.getByRole("button", { name: "Deck actions" }).tap();
+    await page.getByRole("menuitem", { name: "Arrange card" }).tap();
+    await page.getByRole("button", { name: "Fretboard", exact: true }).tap();
+    await frets.selectOption("24");
+    await expect(board.locator('.fretboard__fret-label')).toHaveCount(25);
+    await page.goBack();
+    await expect(frets).toBeHidden();
+    await expect(board.locator('.fretboard__fret-label')).toHaveCount(13);
   });
 });
 
 test.describe("touch layout toolbar", () => {
   test.use({ viewport: { width: 411, height: 841 }, isMobile: true, hasTouch: true });
 
-  test("moves the toolbar away and lets the covered staff be dragged", async ({ page, browserName, shot }) => {
+  test("places the toolbar below the staff and allows moving it to either edge", async ({ page, browserName, shot }) => {
     test.skip(browserName !== "chromium", "Uses Chromium touch input");
-    await page.addInitScript(() => {
-      if (window.top !== window) return;
-      localStorage.setItem("music-flashcards:layout-help-seen", "true");
-    });
     await page.goto("/");
     await expect(page.locator('[data-deck="Music Staff::Staff → Note::Treble Clef"]')).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "CHOOSE DECKS", exact: true }).tap();
@@ -165,9 +179,8 @@ test.describe("touch layout toolbar", () => {
     const before = (await staff.boundingBox())!;
     const keyboardBefore = await keyboard.boundingBox();
     const frameBefore = await page.locator('iframe[title="card"]').boundingBox();
-    await expect(toolbar).toHaveClass(/high/);
-    await toolbar.getByRole("button", { name: "Move toolbar to bottom", exact: true }).tap();
     await expect(toolbar).not.toHaveClass(/high/);
+    expect((await toolbar.boundingBox())!.y).toBeGreaterThan(before.y + before.height);
     await toolbar.getByRole("button", { name: "Move toolbar to top", exact: true }).tap();
     await expect(toolbar).toHaveClass(/high/);
     await toolbar.getByRole("button", { name: "Move toolbar to bottom", exact: true }).tap();

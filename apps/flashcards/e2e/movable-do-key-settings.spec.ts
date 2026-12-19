@@ -24,6 +24,7 @@ test("changes Solfege keyboard keys in steps of two in Arrange card", async ({ p
   await expect(card.locator("svg.keyboard .is-context")).toHaveCount(12);
   await page.getByRole("button", { name: "Deck actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Arrange card", exact: true }).click();
+  await page.getByRole("button", { name: "Keyboard", exact: true }).click();
   const keys = page.getByRole("slider", { name: "Reference keyboard keys", exact: true });
   await expect(keys).toHaveValue("25");
   await keys.fill("13");

@@ -26,8 +26,12 @@ test("keeps an altered interval label on one line", async ({ page }, testInfo) =
   }));
   const answer = page.locator(".fret-name.answer");
   await expect(answer).toHaveText("♭13(m6) A5");
+  await page.evaluate(() => document.fonts.ready);
+  const board = page.locator(".fret-window-board");
+  const fretWidth = (await board.boundingBox())!.width / Number(await board.getAttribute("data-frets"));
   const box = await answer.boundingBox();
-  expect(box).not.toBeNull();
+  expect(box!.width).toBeLessThanOrEqual(fretWidth);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(844);
   const glyph = await answer.locator(".glyph.flat").boundingBox();
   expect(glyph).not.toBeNull();
   expect(await answer.locator(".glyph.flat").evaluate(el => getComputedStyle(el).display)).toBe("inline-block");
