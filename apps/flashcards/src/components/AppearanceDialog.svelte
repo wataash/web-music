@@ -2,6 +2,7 @@
 SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { DEFAULT_CARD_SCALES } from "@web-music/practice-ui/card-scale";
   import DiatonicNotationSelect from "./DiatonicNotationSelect.svelte";
   import SettingChange from "./SettingChange.svelte";
   import RelativeMajorDegreeToggle from "./RelativeMajorDegreeToggle.svelte";
@@ -15,8 +16,10 @@ SPDX-License-Identifier: Apache-2.0 -->
   import type { ProgressionSelection } from "../lib/progression-selection";
   import { deckPathLabel } from "../lib/deck-labels";
 
-  let { deckName, preview = null, noteSelections, ondiatonicselectionchange, onprogressionselectionchange, onclose }: {
+  let { deckName, preview = null, minimalAppBar = DEFAULT_CARD_SCALES.minimalAppBar, onminimalappbarchange, noteSelections, ondiatonicselectionchange, onprogressionselectionchange, onclose }: {
     deckName: string;
+    minimalAppBar?: boolean;
+    onminimalappbarchange?: (value: boolean) => void;
     preview?: QueueItem | null;
     noteSelections: NoteSelections;
     ondiatonicselectionchange: (value: DiatonicSelections) => void;
@@ -34,6 +37,7 @@ SPDX-License-Identifier: Apache-2.0 -->
   let showCircle = $state(untrack(() => target?.kind === "progression"
     ? noteSelections.progressions.showCircle
     : direction ? noteSelections.diatonic[direction].showCircle : false));
+  let minimized = $state(untrack(() => minimalAppBar));
   let back = $state(false);
   let row = $state<DeckPreviewRow | null>(null);
   let error = $state("");
@@ -72,6 +76,7 @@ SPDX-License-Identifier: Apache-2.0 -->
   ` } }, back, true, noteSelections.fretboardFretCount, minorNotation, chordNotation, showCircle) : "");
 
   function apply() {
+    if (minimized !== minimalAppBar) onminimalappbarchange?.(minimized);
     if (harmony) {
       setDiatonicNotation(minorNotation);
       for (const option of CHORD_NOTATION_OPTIONS) setChordNotation(option.key, chordNotation[option.key]);
@@ -94,6 +99,13 @@ SPDX-License-Identifier: Apache-2.0 -->
     {:else}<p role="status">Loading preview…</p>{/if}
   </div>
   <div class="settings">
+    {#if onminimalappbarchange}
+      <SettingChange modified={minimized !== DEFAULT_CARD_SCALES.minimalAppBar} settingName="Minimize app bar" onreset={() => minimized = DEFAULT_CARD_SCALES.minimalAppBar}>
+        {#snippet heading()}
+          <label class="circle-toggle"><input type="checkbox" bind:checked={minimized} />Minimize app bar</label>
+        {/snippet}
+      </SettingChange>
+    {/if}
     {#if harmony}
       <p class="scope">Notation applies to all chord decks.</p>
       <DiatonicNotationSelect bind:minorNotation bind:chordNotation showDegrees={target?.kind !== "chord-tones"} triads={target?.kind === "chord-tones" && target.setting.triads} />

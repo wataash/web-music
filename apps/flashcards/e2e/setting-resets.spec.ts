@@ -56,12 +56,30 @@ test('Arrange card previews answers without a separate size control', async ({pa
 });
 
 test('menu resets restore each factory value without toggling neighbouring settings',async({page})=>{
- await study(page,'Intervals');let m=await menu(page);for(const name of ['Sound','Minimize app bar','Front: root note','Front: answer note'])await m.getByRole('menuitemcheckbox',{name,exact:true}).click();await expect(m.getByLabel('Answer size larger')).toHaveCount(0);
- for(const name of ['Sound','Minimize app bar','Front: root note','Front: answer note']){await expect(reset(page,name)).toBeVisible();}
- await reset(page,'Sound').click();await expect(m.getByRole('menuitemcheckbox',{name:'Sound',exact:true})).toHaveAttribute('aria-checked','true');await expect(reset(page,'Front: root note')).toBeVisible();
- for(const name of ['Minimize app bar','Front: root note','Front: answer note'])await reset(page,name).click();
+ await study(page,'Intervals');
+ const m=await menu(page);
+ await expect(m.getByRole('menuitem')).toHaveCount(4);
+ await expect(m.getByRole('menuitemcheckbox')).toHaveCount(1);
+ await expect(m.getByText('Reset study progress')).toHaveCount(0);
+ const sound=m.getByRole('menuitemcheckbox',{name:'Sound',exact:true});
+ await sound.click();
+ await reset(page,'Sound').click();
+ await expect(sound).toHaveAttribute('aria-checked','true');
+ await m.getByRole('menuitem',{name:'Appearance'}).click();
+ const options=['Minimize app bar','Front: root note','Front: answer note'];
+ for(const name of options){
+   await m.getByRole('menuitemcheckbox',{name,exact:true}).click();
+   await expect(reset(page,name)).toBeVisible();
+ }
+ for(const name of options)await reset(page,name).click();
  await expect(m.locator('.reset-setting')).toHaveCount(0);
- await page.reload();m=await menu(page);await expect(m.locator('.reset-setting')).toHaveCount(0);
+ await page.goBack();
+ await expect(m).toBeHidden();
+ await expect(page.getByRole('button',{name:'Deck actions'})).toBeVisible();
+ await page.reload();
+ await menu(page);
+ await m.getByRole('menuitem',{name:'Appearance'}).click();
+ await expect(m.locator('.reset-setting')).toHaveCount(0);
 });
 for(const deck of ['Music Staff::Staff → Note::Treble Clef','Music Staff (with Octave Numbers)::Staff → Note::Treble Clef','Music Staff (Movable Do)::Staff → Solfege::Treble Clef'])test(`${deck} restores basic note range`,async({page})=>{
  const d=await settings(page,deck);await d.getByRole('radio',{name:'4 ledger lines',exact:true}).check();const button=d.getByRole('button',{name:/^Reset .* note range to default$/});await button.click();await expect(d.getByRole('radio',{name:'2 ledger lines',exact:true})).toBeChecked();await expect(button).toHaveCount(0);
@@ -73,7 +91,7 @@ for(const [deck,label,value,name,expected] of [['Music Staff (with Octave Number
  await study(page,deck);await arrange(page);await part(page,'Keyboard');const count=page.getByLabel(label,{exact:true});if(label==='Reference keyboard keys')await count.fill(value);else await count.selectOption(value);await part(page,'‹ Card');await part(page,'More');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).click();await expect(reset(page,'Rotation')).toBeVisible();await part(page,'Keyboard');await reset(page,name).click();await expect(count).toHaveValue(expected);
 });
 test('optional keyboard and deck visibility restore shipped defaults',async({page})=>{
- await study(page,'Music Staff (Movable Do)::Staff → Solfege::Treble Clef');const m=await menu(page);await m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true}).click();await reset(page,'Keyboard').click();await expect(m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true})).toHaveAttribute('aria-checked','true');
+ await study(page,'Music Staff (Movable Do)::Staff → Solfege::Treble Clef');const m=await menu(page);await m.getByRole('menuitem',{name:'Appearance'}).click();await m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true}).click();await reset(page,'Keyboard').click();await expect(m.getByRole('menuitemcheckbox',{name:'Keyboard',exact:true})).toHaveAttribute('aria-checked','true');
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Back',exact:true}).click();await page.getByRole('button',{name:'CHOOSE DECKS',exact:true}).click();const guitar=page.getByRole('checkbox',{name:'Guitar Intervals',exact:true});await guitar.uncheck();await expect(guitar.locator('xpath=ancestor::li')).toHaveClass(/\bmodified\b/);await expect(reset(page,'Decks shown')).toHaveCount(0);await guitar.check();await expect(guitar.locator('xpath=ancestor::li')).not.toHaveClass(/\bmodified\b/);
 });
 test('selected-part and answer-button resets act on the live card',async({page})=>{
@@ -90,4 +108,24 @@ test.describe('touch reset buttons',()=>{
  test('resets height over a rotated card',async({page})=>{
   await study(page,'Guitar Fretboard::Note → Positions');await arrange(page);await part(page,'More');await page.getByRole('button',{name:'Rotate clockwise',exact:true}).tap();await part(page,'Fretboard');await page.getByLabel('Fretboard height',{exact:true}).fill('1.5');await reset(page,'Fretboard height').tap();await expect(page.getByLabel('Fretboard height',{exact:true})).toHaveValue('1');await part(page,'‹ Card');await expect(reset(page,'Rotation')).toBeVisible();
  });
+});
+
+test('chord appearance applies or discards the app bar setting with the draft',async({page})=>{
+ await study(page,'Diatonic Chords');
+ const open=async()=>{await (await menu(page)).getByRole('menuitem',{name:'Appearance'}).click();};
+ const dialog=page.getByRole('dialog',{name:'Appearance',exact:true});
+ const toggle=dialog.getByRole('checkbox',{name:'Minimize app bar'});
+ await open();
+ await toggle.check();
+ await dialog.getByRole('button',{name:'CANCEL',exact:true}).click();
+ await open();
+ await expect(toggle).not.toBeChecked();
+ await toggle.check();
+ await dialog.getByRole('button',{name:'APPLY',exact:true}).click();
+ await expect(page.locator('.appbar h1')).toBeHidden();
+ await open();
+ await expect(toggle).toBeChecked();
+ await reset(page,'Minimize app bar').click();
+ await dialog.getByRole('button',{name:'APPLY',exact:true}).click();
+ await expect(page.locator('.appbar h1')).toBeVisible();
 });

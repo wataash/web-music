@@ -12,12 +12,10 @@ SPDX-License-Identifier: Apache-2.0
     deckLabel,
     undo,
     redo,
-    onaddnew,
     onstudymore,
     onnotesettings,
     onappearance,
     switches = [],
-    sizes = [],
     arrange,
     onreset,
     onclose,
@@ -30,10 +28,6 @@ SPDX-License-Identifier: Apache-2.0
     // than no row at all.
     undo?: Readonly<{ label: string; onchoose: () => void }>;
     redo?: Readonly<{ label: string; onchoose: () => void }>;
-    // The one press that covers most of what the study-more dialog is opened
-    // for, offered only while today's new cards are done and the deck still
-    // has some.
-    onaddnew?: () => void;
     // Only the reviewer offers this: the deck list has nothing on screen to
     // add cards to.
     onstudymore?: () => void;
@@ -45,16 +39,6 @@ SPDX-License-Identifier: Apache-2.0
       label: string;
       on: boolean;
       ontoggle: () => void;
-      modified?: boolean;
-      onreset?: () => void;
-    }>[];
-    // Sizes to step up and down, shown as their own rows: what a card draws
-    // large enough to read is the reader's call, and the answer to it is on
-    // the screen behind this sheet.
-    sizes?: readonly Readonly<{
-      label: string;
-      value: string;
-      onstep: (steps: 1 | -1) => void;
       modified?: boolean;
       onreset?: () => void;
     }>[];
@@ -88,20 +72,19 @@ SPDX-License-Identifier: Apache-2.0
   <div class="sheet" role="menu" tabindex="-1" aria-label={`${deckLabel} actions`}>
     <p class="deck-label">{deckLabel}</p>
     {#if children}{@render children()}{/if}
-    {#if undo}
-      <button class="action" role="menuitem" onclick={undo.onchoose}>
-        <span class="icon" aria-hidden="true">↶</span>{undo.label}
-      </button>
-    {/if}
-    {#if redo}
-      <button class="action" role="menuitem" onclick={redo.onchoose}>
-        <span class="icon" aria-hidden="true">↷</span>{redo.label}
-      </button>
-    {/if}
-    {#if onaddnew}
-      <button class="action" role="menuitem" onclick={onaddnew}>
-        <span class="icon" aria-hidden="true">＋</span>10 more new cards today
-      </button>
+    {#if undo || redo}
+      <div class="history">
+        {#if undo}
+          <button class="action" role="menuitem" aria-label={undo.label} title={undo.label} onclick={undo.onchoose}>
+            <span class="icon" aria-hidden="true">↶</span>{redo ? "Undo" : undo.label}
+          </button>
+        {/if}
+        {#if redo}
+          <button class="action" role="menuitem" aria-label={redo.label} title={redo.label} onclick={redo.onchoose}>
+            <span class="icon" aria-hidden="true">↷</span>{undo ? "Redo" : redo.label}
+          </button>
+        {/if}
+      </div>
     {/if}
     {#if onstudymore}
       <button class="action" role="menuitem" onclick={onstudymore}>
@@ -123,29 +106,7 @@ SPDX-License-Identifier: Apache-2.0
         <span class="icon" aria-hidden="true">✥</span>Arrange card
       </button>
     {/if}
-    {#each sizes as size (size.label)}
-      {#snippet sizeControl()}
-      <div class="action size" role="group" aria-label={size.label}>
-        <span class="icon" aria-hidden="true">⤢</span>{size.label}
-        <span class="stepper">
-          <button
-            aria-label={`${size.label} smaller`}
-            onclick={() => size.onstep(-1)}>−</button
-          >
-          <span class="value">{size.value}</span>
-          <button
-            aria-label={`${size.label} larger`}
-            onclick={() => size.onstep(1)}>+</button
-          >
-        </span>
-      </div>
-      {/snippet}
-      {#if settingRow && size.onreset}
-        {@render settingRow(sizeControl, size.modified ?? false, size.label, size.onreset)}
-      {:else}
-        {@render sizeControl()}
-      {/if}
-    {/each}
+    {#if arrange && switches.length}<hr />{/if}
     {#each switches as option (option.label)}
       {#snippet switchControl()}
       <button
@@ -232,36 +193,12 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 17px;
   }
 
-  .value {
-    margin-left: auto;
-    color: var(--on-surface-muted);
-    font-size: var(--ui-font-size-secondary, 13px);
-  }
-
-  .stepper {
+  .history {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
+    border-bottom: 1px solid var(--divider);
   }
 
-  .stepper button {
-    width: 40px;
-    height: 40px;
-    border: 1px solid var(--divider);
-    border-radius: 50%;
-    color: var(--on-surface);
-    font-size: 18px;
-  }
-
-  .stepper button:active {
-    background: var(--bg);
-  }
-
-  .stepper .value {
-    min-width: 5em;
-    margin-left: 0;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
+  .history button { justify-content: center; gap: 8px; }
+  .history button + button { border-left: 1px solid var(--divider); }
+  hr { margin: 4px 20px; border: 0; border-top: 1px solid var(--divider); }
 </style>

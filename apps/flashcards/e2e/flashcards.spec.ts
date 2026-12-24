@@ -298,10 +298,13 @@ test("undoes a deck reset, cards and reviews together", async ({ page }) => {
   await page.getByRole("button", { name: "AGAIN" }).click();
   await expect(page.locator(".count.learn")).toHaveText("1");
 
-  await openSheetAction(page, "Reset study progress");
-  await page.getByRole("button", { name: "RESET" }).click();
-  await expect(page.locator(".count.learn")).toHaveText("0");
-  await expect(page.locator(".count.new")).toHaveText("19");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  const row = deckRow(page, "Treble Clef");
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Reset study progress" }).click();
+  await page.getByRole("button", { name: "RESET 1 CARDS" }).click();
+  await expect(row.locator(".count.learn")).toHaveText("0");
+  await study(page, "Treble Clef");
 
   // The whole deck's rows come back, so the card studied a moment ago is in
   // learning again.
@@ -630,7 +633,7 @@ test("chooses what the interval keyboard marks on the front", async ({
   const names = card.locator(".key-name");
   await expect(names).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Deck actions" }).click();
+  await openSheetAction(page, "Appearance");
   const root = page.getByRole("menuitemcheckbox", { name: "Front: root note" });
   const answer = page.getByRole("menuitemcheckbox", {
     name: "Front: answer note",
@@ -775,25 +778,16 @@ test("offers ten more new cards once the day's are done", async ({
   const newCount = page.locator(".count.new");
   await expect(newCount).toHaveText("1");
 
-  // Nothing to shortcut while the day's new cards are still coming.
-  await page.getByRole("button", { name: "Deck actions" }).click();
-  const shortcut = page.getByRole("menuitem", {
-    name: "10 more new cards today",
-  });
-  await expect(shortcut).toBeHidden();
-  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "SHOW ANSWER" }).click();
   await page.getByRole("button", { name: "GOOD" }).click();
   await expect(newCount).toHaveText("0");
 
   await page.getByRole("button", { name: "Deck actions" }).click();
-  await expect(shortcut).toBeVisible();
-  await shot("sheet-offers-ten-more");
-
-  // One press raises the limit and closes the sheet, where the study-more
-  // dialog would be three.
-  await shortcut.click();
+  await expect(page.getByRole("menuitem", { name: "10 more new cards today" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Study more today" }).click();
+  await page.getByRole("button", { name: "+10", exact: true }).first().click();
+  await page.getByRole("button", { name: "ADD 10", exact: true }).click();
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(newCount).toHaveText("10");
   await shot("after-ten-more");
@@ -1249,7 +1243,7 @@ test("keeps the whole actions sheet on a screen turned sideways", async ({
   // The sheet opens on its first row, and what does not fit is scrolled to
   // rather than lost off the top of the screen.
   const first = page.getByRole("menuitem", { name: "Study more today" });
-  const last = page.getByRole("menuitem", { name: "Reset study progress" });
+  const last = page.getByRole("menuitemcheckbox", { name: "Sound" });
   await expect(first).toBeInViewport();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -1265,7 +1259,7 @@ test("cuts the app bar down to its buttons", async ({ page, shot }) => {
   const cardArea = page.locator(".card-area");
   const before = (await cardArea.boundingBox())!;
 
-  await page.getByRole("button", { name: "Deck actions" }).click();
+  await openSheetAction(page, "Appearance");
   await page
     .getByRole("menuitemcheckbox", { name: "Minimize app bar" })
     .click();

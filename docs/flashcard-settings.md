@@ -23,6 +23,8 @@ APPLY saves it and CANCEL discards it.
 
 ## Appearance
 
+During study, open **⋮ → Appearance** to minimize the app bar or change the optional keyboard, front labels and circle hints where available. Switches on the small sheet take effect immediately. Sound stays in the main menu. **Study more today** includes the +10 new card option. To reset study progress, long-press the deck in the deck list.
+
 For harmony decks, **Appearance** opens from both the deck-list context menu and the study-screen
 menu. Its fixed card preview has Front / Back buttons; settings scroll below it.
 The study screen previews the current card, and the deck list loads a sample
@@ -61,9 +63,9 @@ What to ask includes collapsible, read-only tables. Mixed Clefs follows the chos
 
 | Setting | Current location | Recommendation |
 | --- | --- | --- |
-| Optional keyboard on/off | Deck actions | Put beside keyboard range in Arrange card. |
-| Front: root note / answer note | Deck actions, Intervals | Offer in Arrange card with an explicit front preview. |
-| Minimize app bar | Deck actions | Offer in Arrange card because it changes available space. |
+| Optional keyboard on/off | Appearance | Controls visibility. Adjust the key count in Arrange card. |
+| Front: root note / answer note | Appearance, Intervals | Toggle each label on the current card. |
+| Minimize app bar | Appearance | Applies across decks. |
 | Relative-major degree hint | Appearance, Diatonic Chords and II–V–I | Rendered minor-key example updates as the checkbox changes; saved per deck. |
 | Keyboard key counts, fret count, board height, rotation, scale and position | Arrange card | Already edited beside the live card. |
 | Staff note range and guitar tuning | What to ask, with reference diagrams | Keep with study content; use the existing diagrams to preview the range or tuning. |

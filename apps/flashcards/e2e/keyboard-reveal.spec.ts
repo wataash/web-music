@@ -20,12 +20,13 @@ for (const [deck, enabled] of [
     await expect(keyboard).toHaveCount(enabled ? 1 : 0);
 
     await page.getByRole("button", { name: "Deck actions", exact: true }).click();
-    const toggle = page.getByRole("menuitemcheckbox", { name: "Keyboard", exact: true });
-    await expect(toggle).toHaveAttribute("aria-checked", String(enabled));
-    if (!enabled) await toggle.click();
     // Revealing must not depend on whether the deck's sound is enabled.
     const sound = page.getByRole("menuitemcheckbox", { name: "Sound", exact: true });
     if (await sound.getAttribute("aria-checked") === "true") await sound.click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    const toggle = page.getByRole("menuitemcheckbox", { name: "Keyboard", exact: true });
+    await expect(toggle).toHaveAttribute("aria-checked", String(enabled));
+    if (!enabled) await toggle.click();
     await page.keyboard.press("Escape");
     await expect(keyboard).toBeVisible();
     const key = keyboard.locator('[data-semitone="60"]');
@@ -37,6 +38,7 @@ for (const [deck, enabled] of [
     await page.reload();
     await expect(keyboard).toBeVisible();
     await page.getByRole("button", { name: "Deck actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
     await page.keyboard.press("Escape");

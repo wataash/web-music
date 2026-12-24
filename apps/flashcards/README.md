@@ -79,7 +79,7 @@ bundled web decks and schedules them with FSRS.
   board and decides which positions are asked. Dragging either of them redraws
   the card on screen straight away, so what the window does is visible on the
   board itself; RESET goes back to three each way, and CANCEL puts the card
-  back. The ⋮ sizes the board and the names on it, with the same
+  back. Arrange card sizes the board and the names on it, with the same
   screen-width option the keyboard has
 - Both guitar decks are drawn for one instrument, chosen at the top of either
   deck's settings: the same presets the Chords app offers — guitar with 6 to 9
@@ -198,12 +198,7 @@ bundled web decks and schedules them with FSRS.
   the screen — a width rather than a multiple of one, so no pinch can reach it
   — beside Reset and DONE. A pinched size keeps the grain the fingers gave it;
   a stepped one is a round number already
-- The ⋮ still steps the answer's name, which is written over a key rather than
-  being a part of its own — a question side has none at all to take hold of —
-  and how many keys a keyboard draws. A drawing larger than the card is cut off
-  at its edges, centred on the card: a row that scrolls puts a scrollbar over
-  the card, fights with the finger drawn along the keys, and is scrolled back
-  by the next card — where a part is put is remembered
+- Drawings wider than the card are cropped around the center. Drag a drawing in Arrange card to shift the visible area.
 - Turning the card sideways — clockwise, anticlockwise, upright — gives a wide
   diagram the long side of a phone held upright. Only the card turns; the app
   bar and the answer buttons stay put. A turned card is only as tall as the
@@ -211,14 +206,14 @@ bundled web decks and schedules them with FSRS.
   turning a card to gain length does not push its keyboard off the end of it,
   and while it is being arranged the card scrolls to anything that does fall
   past its edge
-- A long press on a deck row — or the ⋮ in the reviewer — opens that deck's
-  actions. Resetting its study progress puts every card in the deck and its
-  subdecks back to new, in its original order, and cannot be undone
+- During study, open ⋮ for Study more today, What to ask, Appearance,
+  Arrange card and Sound. Undo and Redo appear when available.
+- To reset study progress, long-press a deck in the list and select Reset study
+  progress. This resets the deck and its subdecks. Undo restores their progress.
 
 ## Card layout
 
-Diatonic Chords shares notation preferences across its three decks. In the
-deck actions menu, Chord notation expands controls for major sevenths, minor
+Harmony decks share notation preferences. Appearance has controls for major sevenths, minor
 chord symbols, half-diminished and minor-major sevenths. These are independent
 of Minor degree notation and of card arrangement. Changes apply to study
 cards, relative-major hints, range labels and previews. They are saved under

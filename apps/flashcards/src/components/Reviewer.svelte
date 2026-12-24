@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
   import { deckPathLabel } from "../lib/deck-labels";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
 
   import { cardLayoutKey, cardLayoutFamily, cardLayoutSettings, keyboardLayout, withKeyboardLayout,
     layoutPartIsDefault, resetLayoutPart, initialCardLayout, resetCardLayout, loadCardLayouts, saveCardLayouts, type CardLayout } from "../lib/card-layout";
@@ -17,7 +17,6 @@ SPDX-License-Identifier: Apache-2.0
   import { isChordToneCard, chordToneDisplayFields } from "../lib/chord-tone-selection";
   import { diatonicNotationPreference } from "../lib/diatonic-notation.svelte";
   import { CARD_FONT_CSS } from "../lib/note-font-css";
-  import ResetProgressDialog from "./ResetProgressDialog.svelte";
   import ExtraStudyDialog, {
     type ExtraStudySelection,
   } from "./ExtraStudyDialog.svelte";
@@ -101,10 +100,6 @@ SPDX-License-Identifier: Apache-2.0
     nextCard,
     type QueueItem,
     Rating,
-    resetDeckProgress,
-    resetPreview,
-    type ResetPreview,
-    EMPTY_RESET_PREVIEW,
   } from "../lib/study";
   import {
     buildCardDocument,
@@ -130,9 +125,7 @@ SPDX-License-Identifier: Apache-2.0
     historyStateForCardLayout,
     historyStateForDeckActions,
     historyStateForExtraStudyDeck,
-    historyStateForResetDeck,
     historyStateForSettingsDeck,
-    resetDeckFromHistoryState,
     settingsDeckFromHistoryState,
   } from "../lib/navigation";
   import { isFretboardCard, isFretboardNoteToPositionsCard } from "../lib/fretboard-card";
@@ -493,9 +486,6 @@ SPDX-License-Identifier: Apache-2.0
     if (changes.offsets) next = withKeyboardLayout(item, next, { offset: changes.offsets.keyboard });
     setLayout(next);
   }
-  let resetOpen = $state(false);
-  let resetPreviewCounts = $state<ResetPreview>(EMPTY_RESET_PREVIEW);
-  let resetPreviewLoading = $state(false);
   let sessionNew = $state(0);
   let sessionReview = $state(0);
   let loadingExtraAvailability = $state(false);
@@ -537,17 +527,6 @@ SPDX-License-Identifier: Apache-2.0
       extraAvailability.forgottenTodayKeys.length > 0 ||
       extraAvailability.aheadKeys.length > 0,
   );
-  // Today's new cards are done while the session still has cards to loop: the
-  // point at which "ten more" is worth offering, and worth knowing whether
-  // the deck has any left to give.
-  const newExhausted = $derived(
-    !finished &&
-      counts.newCount === 0 &&
-      (counts.learnCount > 0 || counts.dueCount > 0),
-  );
-  const canAddNewNow = $derived(
-    newExhausted && extraAvailability.newRemaining > 0,
-  );
   // The deck's own settings, and those of every deck under it that is being
   // asked: studying Staff → Note asks all four clefs, so the gear offers all
   // four. A deck the reader has turned off is not asked and is not offered.
@@ -587,24 +566,15 @@ SPDX-License-Identifier: Apache-2.0
   );
   const canPreviewAnswer = $derived(harmonyCard || staffOrIntervalCard);
 
-  // What an interval keyboard marks before the card is turned over. The
-  // question names the root, so it is marked; the answer is not, unless the
-  // reader is naming the interval between two notes and wants to see both.
-  const cardSwitches = $derived.by(() => {
-    // The bar above the card is the app's, not the deck's, so this row is
-    // offered whatever is being studied — and first, because a screen with no
-    // room is what sends a reader to this sheet in the first place.
-    const appBar = [
-      // What a deck sounds is the deck's: a staff card answers with a note's
-      // name, and it starts silent so a reader is not drilled at naming
-      // pitches by ear without having asked to be.
-      {
-        label: "Sound",
-        modified: deckSettings.sound !== settingsDefaults.sound,
-        onreset: () => setDeckSettings({ sound: settingsDefaults.sound }),
-        on: deckSettings.sound,
-        ontoggle: () => setDeckSettings({ sound: !deckSettings.sound }),
-      },
+  const soundSwitch = $derived({
+    label: "Sound",
+    modified: deckSettings.sound !== settingsDefaults.sound,
+    onreset: () => setDeckSettings({ sound: settingsDefaults.sound }),
+    on: deckSettings.sound,
+    ontoggle: () => setDeckSettings({ sound: !deckSettings.sound }),
+  });
+  const displaySwitches = $derived.by(() => {
+    const options = [
       {
         label: "Minimize app bar",
         on: cardScales.minimalAppBar,
@@ -616,15 +586,15 @@ SPDX-License-Identifier: Apache-2.0
           layoutFamily === "(Experimental) Circle of Fifths" || layoutFamily.startsWith("(Experimental) Circle of Fifths::"))
         ? [{
             label: "Keyboard",
-        modified: deckSettings.showKeyboard !== settingsDefaults.showKeyboard,
-        onreset: () => setDeckSettings({ showKeyboard: settingsDefaults.showKeyboard }),
+            modified: deckSettings.showKeyboard !== settingsDefaults.showKeyboard,
+            onreset: () => setDeckSettings({ showKeyboard: settingsDefaults.showKeyboard }),
             on: deckSettings.showKeyboard,
             ontoggle: () => setDeckSettings({ showKeyboard: !deckSettings.showKeyboard }),
           }]
         : []),
     ];
     if (item && isCircleNoteToCellCard(item.note)) {
-      appBar.push({
+      options.push({
         label: "Show all notes on the back",
         modified: deckSettings.showCircleNotes !== settingsDefaults.showCircleNotes,
         onreset: () => setDeckSettings({ showCircleNotes: settingsDefaults.showCircleNotes }),
@@ -632,9 +602,9 @@ SPDX-License-Identifier: Apache-2.0
         ontoggle: () => setDeckSettings({ showCircleNotes: !deckSettings.showCircleNotes }),
       });
     }
-    if (item === null || !isIntervalCard(item.note)) return appBar;
+    if (item === null || !isIntervalCard(item.note)) return options;
     return [
-      ...appBar,
+      ...options,
       {
         label: "Front: root note",
         modified: deckSettings.frontRoot !== settingsDefaults.frontRoot,
@@ -797,17 +767,9 @@ SPDX-License-Identifier: Apache-2.0
     void studySelectionKey;
     untrack(() => {
       applyExtraOptionsHistory(history.state);
-      applyResetHistory(history.state);
       applyCardLayoutHistory(history.state);
     });
     void advance();
-  });
-
-  // Loaded before the sheet is opened rather than when it is: a row that
-  // appears a moment late is a row pressed by accident.
-  $effect(() => {
-    if (!newExhausted) return;
-    untrack(() => void loadExtraAvailability());
   });
 
   function sayUndone(text: string): void {
@@ -946,38 +908,6 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  async function openResetDialog(): Promise<void> {
-    openOverDeckActions(historyStateForResetDeck);
-    resetOpen = true;
-    resetPreviewCounts = EMPTY_RESET_PREVIEW;
-    resetPreviewLoading = true;
-    try {
-      resetPreviewCounts = await resetPreview(deckName);
-    } finally {
-      resetPreviewLoading = false;
-    }
-  }
-
-  function closeResetDialog(): void {
-    if (resetDeckFromHistoryState(history.state) === deckName) {
-      history.back();
-    } else {
-      resetOpen = false;
-    }
-  }
-
-  async function confirmReset(): Promise<void> {
-    closeResetDialog();
-    await resetDeckProgress(deckName);
-    extraReviewKeys.clear();
-    completedExtraReviewKeys.clear();
-    await advance();
-  }
-
-  function applyResetHistory(state: unknown): void {
-    resetOpen = resetDeckFromHistoryState(state) === deckName;
-  }
-
   function applyCardLayoutHistory(state: unknown): void {
     positioning = cardLayoutFromHistoryState(state) === deckName;
     if (!positioning) {
@@ -1018,12 +948,6 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  // Sheet shortcut: the common case is "just give me ten more new cards".
-  async function addNewCardsNow(amount: number): Promise<void> {
-    await addNewCardsForToday(deckName, amount);
-    await refreshCounts();
-  }
-
   function openNoteSettings(): void {
     openOverDeckActions(historyStateForSettingsDeck);
     settingsOpen = true;
@@ -1043,7 +967,6 @@ SPDX-License-Identifier: Apache-2.0
     settingsOpen = settingsDeckFromHistoryState(event.state) === deckName;
     actionsOpen = deckActionsFromHistoryState(event.state) === deckName;
     applyExtraOptionsHistory(event.state);
-    applyResetHistory(event.state);
     applyCardLayoutHistory(event.state);
   }
 
@@ -1063,10 +986,6 @@ SPDX-License-Identifier: Apache-2.0
     }
     if (extraOptionsOpen) {
       if (event.key === "Escape") closeExtraOptions();
-      return;
-    }
-    if (resetOpen) {
-      if (event.key === "Escape") closeResetDialog();
       return;
     }
     if (actionsOpen) {
@@ -1437,41 +1356,32 @@ SPDX-License-Identifier: Apache-2.0
             void redoLast();
           },
         }}
-    onaddnew={canAddNewNow
-      ? () => {
-          closeDeckActions();
-          void addNewCardsNow(10);
-        }
-      : undefined}
     onstudymore={() => void openExtraOptions()}
     onnotesettings={settingsTargets.length === 0
       ? undefined
       : openNoteSettings}
-    onappearance={hasAppearanceSettings(deckName) ? openAppearance : undefined}
+    onappearance={openAppearance}
     arrange={{ onopen: openCardLayout }}
-    switches={cardSwitches}
-    onreset={() => void openResetDialog()}
+    switches={[soundSwitch]}
+    {settingRow}
     onclose={closeDeckActions}
-  >
-    {#snippet settingRow(content, modified, name, onreset)}
-      <div class="menu-setting"><SettingChange {modified} settingName={name} {onreset}>{#snippet heading()}{@render content()}{/snippet}</SettingChange></div>
-    {/snippet}
-
-  </DeckActionsSheet>
+  />
 {/if}
+
+{#snippet settingRow(content: Snippet, modified: boolean, name: string, onreset: () => void)}
+  <div class="menu-setting">
+    <SettingChange {modified} settingName={name} {onreset} heading={content} />
+  </div>
+{/snippet}
 
 {#if appearanceOpen}
-  <AppearanceDialog {deckName} preview={item} {noteSelections} {ondiatonicselectionchange} {onprogressionselectionchange} onclose={closeAppearance} />
-{/if}
-
-{#if resetOpen}
-  <ResetProgressDialog
-    {deckName}
-    preview={resetPreviewCounts}
-    loading={resetPreviewLoading}
-    onconfirm={() => void confirmReset()}
-    oncancel={closeResetDialog}
-  />
+  {#if hasAppearanceSettings(deckName)}
+    <AppearanceDialog {deckName} preview={item} {noteSelections} {ondiatonicselectionchange} {onprogressionselectionchange}
+      minimalAppBar={globalScales.minimalAppBar} onminimalappbarchange={setMinimalAppBar} onclose={closeAppearance} />
+  {:else}
+    <DeckActionsSheet deckLabel={`Appearance · ${deckPathLabel(deckName)}`}
+      switches={displaySwitches} {settingRow} onclose={closeAppearance} />
+  {/if}
 {/if}
 
 {#if extraOptionsOpen}
@@ -1508,7 +1418,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <style>
   .menu-setting { padding: 0 12px 0 8px; }
-  .menu-setting :global(.action) { padding-inline: 8px 0; }
+  .menu-setting :global(.action) { padding-inline: 0; }
   .arrange-part { flex: 1 1 160px; min-width: 0; }
   .arrange-control { max-width: 100%; }
   .step-controls { display: flex; align-items: center; gap: 8px; }
