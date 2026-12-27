@@ -24,6 +24,8 @@ decks they ship with, and the tools that build them.
 
 ## Development
 
+See [Cloud development](docs/cloud-development.md) for remote setup and approved Flashcards releases.
+
 Node.js 22.5 or later and pnpm are required.
 
 ```console
