@@ -37,7 +37,7 @@ for (const filter of ["Music Staff / Staff → Note / Treble Clef", "Movable Do"
   });
 }
 
-test("non-harmony decks no longer offer font-only Appearance screens", async ({ page }) => {
+test("non-harmony decks offer display settings during study without a font picker", async ({ page }) => {
   await page.goto("/");
   const row = page.locator('[data-deck="Music Staff::Staff → Note::Treble Clef"]');
   await expect(row).toBeVisible({ timeout: 30000 });
@@ -47,6 +47,8 @@ test("non-harmony decks no longer offer font-only Appearance screens", async ({ 
   await row.locator(".deck-study").click();
   await expect(page.frameLocator('iframe[title="card"]').locator('svg.staff')).toBeVisible();
   await page.getByRole("button", { name: "Deck actions", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Appearance", exact: true })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Appearance", exact: true }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Minimize app bar", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Note font", { exact: true })).toHaveCount(0);
   await expect(page.locator("body")).toHaveCSS("font-family", /Flashcards UI/);
 });

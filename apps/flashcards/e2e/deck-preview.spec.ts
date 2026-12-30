@@ -116,7 +116,10 @@ test("all preview samples keep their staff notes inside the visible crop", async
         for (const head of await frame.locator(".staff__note-head").all()) {
           const bounds = await head.evaluate(element => {
             const note = element.getBoundingClientRect();
-            const diagram = element.closest(".diagram")!.getBoundingClientRect();
+            // Mixed Clefs renders the full staff without a crop wrapper.
+            const container = element.closest(".diagram, svg.mixed-staff");
+            if (!container) throw new Error("Missing staff preview container");
+            const diagram = container.getBoundingClientRect();
             return { top: note.top - diagram.top, bottom: diagram.bottom - note.bottom };
           });
           expect(bounds.top, `${name}: note clipped at top (${width}px)`).toBeGreaterThanOrEqual(-1);

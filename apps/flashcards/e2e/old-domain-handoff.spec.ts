@@ -244,10 +244,11 @@ test("uses transferred preferences before showing or editing cards", async ({ pa
   await open('Appearance');
   await expect(page.getByRole('radiogroup', { name: 'Minor degree', exact: true }).getByRole('radio', { name: 'i7', exact: true })).toBeChecked();
   await expect(page.getByRole('radiogroup', { name: 'Major seventh', exact: true }).getByRole('radio', { name: 'maj7', exact: true })).toBeChecked();
+  await expect(page.getByLabel('Show circle of fifths on answers', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Relative-major degree', { exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'APPLY', exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem('music-flashcards:minor-degree-notation'))).toBe('i7');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('music-flashcards:ii-v-i-keys')!))).toEqual({ majorKeys: [0], minorKeys: [], relativeMajor: false });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('music-flashcards:ii-v-i-keys')!))).toEqual({ majorKeys: [0], minorKeys: [], relativeMajor: false, showCircle: true });
   await page.locator('[data-deck="Music Staff"]').click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Appearance', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
